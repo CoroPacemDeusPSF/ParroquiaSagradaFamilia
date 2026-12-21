@@ -3,7 +3,7 @@
 Monta obra real de dominio publico como fondo liturgico.
 
   @file     scripts/montar-obra.py
-  @version  v3.6.9r4
+  @version  v3.6.11r1
 
 ── POR QUE SE MONTA Y NO SE RECORTA ──────────────────────────────────────
 
@@ -136,6 +136,78 @@ def ficha(titulo_archivo):
         "credito": _limpia(em.get("Credit", {}).get("value", ""))[:120],
         "pagina": "https://commons.wikimedia.org/wiki/File:" + urllib.parse.quote(titulo_archivo),
     }
+
+
+def recorta_margen(im):
+    """Quita el margen liso de la FOTOGRAFIA del cuadro, no del cuadro.
+
+    v3.6.11r1. Muchas reproducciones de Commons traen la pintura sobre un
+    fondo de estudio: una franja gris, blanca o negra alrededor. Al montar a
+    sangre esa franja llegaba a la portada. El 27-dic-2026 («El cantico de
+    Simeon», Rembrandt) se vio en produccion: dos bandas grises a los lados de
+    la cabecera, visibles solo en pantallas anchas, porque en las estrechas el
+    recorte de `cubre` se las llevaba.
+
+    Un margen de foto se reconoce por tres cosas a la vez, y hacen falta las
+    tres para recortar:
+
+      - es LISO: cada columna (o fila) es casi de un solo tono,
+      - es PAREJO: todas las columnas de la franja tienen el mismo tono,
+      - termina en un ESCALON: la primera columna de pintura cambia de golpe.
+
+    Lo tercero es lo que protege a la obra. El fondo oscuro de un Zurbaran
+    tambien es liso y parejo, pero no termina en un escalon: se funde con la
+    figura. Ahi no se toca nada. Tampoco si la franja pasa del 15% del lado:
+    eso ya no es un margen, es parte del cuadro.
+
+    Devuelve la imagen recortada y los pixeles quitados (izq, arr, der, aba).
+    """
+    LISO, PAREJO, ESCALON, TOPE = 7.0, 8.0, 25.0, 0.15
+
+    # Se mide sobre una copia reducida en grises: rapido sin numpy. A 1000 px
+    # todavia se ve un margen fino (el del Pentecostes del Greco son 10 px de
+    # 1428, una raya blanca en la portada); a 400 px se perdia.
+    k = min(1.0, 1000.0 / max(im.width, im.height))
+    g = im.convert("L").resize((max(8, int(im.width * k)), max(8, int(im.height * k))), Image.BOX)
+    w, h = g.size
+    px = list(g.getdata())
+
+    def linea(eje, i):
+        # Solo el 80% central del otro eje: en las esquinas se cruzan margenes.
+        if eje == "x":
+            return [px[y * w + i] for y in range(int(h * 0.1), int(h * 0.9))]
+        return [px[i * w + x] for x in range(int(w * 0.1), int(w * 0.9))]
+
+    def medida(v):
+        m = sum(v) / float(len(v))
+        return m, (sum((a - m) ** 2 for a in v) / float(len(v))) ** 0.5
+
+    def franja(eje, n, desde_final):
+        pos = (lambda i: n - 1 - i) if desde_final else (lambda i: i)
+        m0, s0 = medida(linea(eje, pos(0)))
+        if s0 > LISO:
+            return 0
+        tope = int(n * TOPE)
+        c = 1
+        while c <= tope:
+            m, s = medida(linea(eje, pos(c)))
+            if s > LISO or abs(m - m0) > PAREJO:
+                break
+            c += 1
+        if c > tope:
+            return 0                      # no termina: es fondo del cuadro
+        # El escalon puede caer repartido en dos columnas de la copia pequena.
+        dentro = max(abs(medida(linea(eje, pos(min(n - 1, c + d))))[0] - m0) for d in (0, 1, 2))
+        if dentro < ESCALON:
+            return 0                      # se funde: no es un margen de foto
+        return c + 1                      # +1: la columna mezclada del borde
+
+    izq, der = franja("x", w, False), franja("x", w, True)
+    arr, aba = franja("y", h, False), franja("y", h, True)
+    quita = tuple(int(round(v / k)) for v in (izq, arr, der, aba))
+    if not any(quita):
+        return im, quita
+    return im.crop((quita[0], quita[1], im.width - quita[2], im.height - quita[3])), quita
 
 
 def cubre(im, w, h):
@@ -321,22 +393,43 @@ def main():
     claves = sys.argv[1:] or [k for k in sorted(catalogo) if not k.startswith("_")]
     creditos, fallos = {}, []
 
+    # Lo ya montado y acreditado, para no volver a sortear la busqueda.
+    ruta_creditos = os.path.join(DIR_IMG, "creditos.json")
+    ya = {}
+    if os.path.exists(ruta_creditos):
+        with open(ruta_creditos, encoding="utf-8") as f:
+            ya = json.load(f)
+
     for clave in claves:
         entrada = catalogo.get(clave)
         if not entrada:
             print("%s  sin obra asignada" % clave)
             continue
+        quita = (0, 0, 0, 0)
         try:
             if entrada.get("local"):
                 # v3.6.8r2: imagen propia elegida por Renzo (no viene de
                 # Commons). Ruta relativa a la raiz del repo; no hay licencia
-                # que comprobar porque la imagen es del coro.
+                # que comprobar porque la imagen es del coro. Tampoco se le
+                # recorta nada: Renzo la mando tal como la quiere.
                 ruta_local = os.path.join(RAIZ, entrada["local"])
                 d = {"imagen": Image.open(ruta_local).convert("RGB"),
                      "licencia": entrada.get("licencia", "propia"),
                      "archivo": entrada["local"], "pagina": ""}
             else:
-                d = ficha(resuelve(entrada))
+                # v3.6.11r1: REMONTAR NO CAMBIA DE OBRA. Si este domingo ya
+                # tiene acreditado un archivo de Commons para la misma obra,
+                # se baja ese mismo archivo. `resuelve` busca en Commons y
+                # elige el candidato mas grande, y eso puede cambiar de un dia
+                # para otro: remontar para arreglar un borde no debe traer,
+                # de paso, otra reproduccion.
+                previo = ya.get(clave) or {}
+                if (not entrada.get("archivo") and previo.get("pagina")
+                        and previo.get("obra") == entrada["obra"]):
+                    d = ficha(previo["archivo"])
+                else:
+                    d = ficha(resuelve(entrada))
+                d["imagen"], quita = recorta_margen(d["imagen"])
         except Exception as e:
             fallos.append((clave, entrada["obra"], str(e)[:150]))
             print("%s  ABORTADO: %s" % (clave, str(e)[:110]))
@@ -352,20 +445,16 @@ def main():
             "museo": entrada.get("museo", ""), "licencia": d["licencia"],
             "archivo": d["archivo"], "pagina": d["pagina"],
         }
-        print("%s  %-40s %-14s %5dx%-5d" % (
+        print("%s  %-40s %-14s %5dx%-5d%s" % (
             clave, entrada["obra"][:40], d["licencia"][:14],
-            d["imagen"].width, d["imagen"].height))
+            d["imagen"].width, d["imagen"].height,
+            ("  margen quitado (izq %d, arr %d, der %d, aba %d)" % quita) if any(quita) else ""))
 
     if creditos:
-        p = os.path.join(DIR_IMG, "creditos.json")
-        previo = {}
-        if os.path.exists(p):
-            with open(p, encoding="utf-8") as f:
-                previo = json.load(f)
-        previo.update(creditos)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(previo, f, ensure_ascii=False, indent=1, sort_keys=True)
-        print("\n%d montadas  ·  creditos.json tiene %d obras" % (len(creditos), len(previo)))
+        ya.update(creditos)
+        with open(ruta_creditos, "w", encoding="utf-8") as f:
+            json.dump(ya, f, ensure_ascii=False, indent=1, sort_keys=True)
+        print("\n%d montadas  ·  creditos.json tiene %d obras" % (len(creditos), len(ya)))
 
     if fallos:
         print("\n%d SIN RESOLVER — hay que elegirles otra obra:" % len(fallos))
