@@ -6,7 +6,7 @@
  *   @brief      Renderiza las 111 cards del cancionero leyendo data/songs.json en runtime
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.7r17
+ *   @version    v3.6.11
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -290,7 +290,12 @@
       // centralizada aquí en el renderer; el módulo 18 (toggle) consulta
       // este mismo flag al alternar el texto entre "Ver" y "Ocultar".
       ((function() {
-        var isNonLiturgical = (song.moment === 'Bodas' || song.moment === 'Instrumentales');
+        /* v3.6.11: "Navidad" entra aquí. La sección mezcla villancicos,
+           canciones navideñas no religiosas (Rodolfo el Reno, Blanca
+           Navidad) y algún canto de Misa: "Ver sobre este canto" es
+           cierto para todos; "contexto litúrgico" no lo sería. */
+        var isNonLiturgical = (song.moment === 'Bodas' || song.moment === 'Instrumentales' ||
+                               song.moment === 'Navidad');
         var openLabel  = isNonLiturgical ? 'Ver sobre este canto'    : 'Ver contexto lit&uacute;rgico';
         var closeLabel = isNonLiturgical ? 'Ocultar'                 : 'Ocultar contexto lit&uacute;rgico';
         return '    <button class="context-toggle" id="context-toggle-' + did + '"' +
@@ -369,7 +374,16 @@
        podríamos filtrar para que solo aparezca en Modo Bodas si Renzo
        lo decide. La lógica de filtrado iría en renderAll() a partir
        de body.classList. */
-    'Bodas':                                    'sec-bodas'
+    'Bodas':                                    'sec-bodas',
+    /* Navidad: los cantos del antiguo cancionero de Navidad
+       (cancioneros/navidad_2025.html) trasladados aquí (v3.6.11). Va al
+       final, como pidió Renzo. Es una sección por TIEMPO, no por momento
+       de la Misa: el momento en que se canta cada uno (Entrada, Ofertorio,
+       Comunión…) va en las etiquetas de su contexto, de donde también lo
+       lee el asistente (módulo 19). Un canto de Navidad que sí tiene un
+       momento fijo puede vivir en la sección de ese momento, como
+       «Pastorcitos de Judea» en Entrada. */
+    'Navidad':                                  'sec-navidad'
   };
 
   /**
