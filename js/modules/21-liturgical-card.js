@@ -6,7 +6,7 @@
  *   @brief      Lit-card: domingo actual, ciclo, evangelio, salmo (cálculo automático)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.10r4
+ *   @version    v3.6.12
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -86,7 +86,7 @@
     '2026-12-20':{t:'Adviento',n:'IV Domingo de Adviento',e:'',c:'Morado',ev:'Lc 1,26-38',tema:'Alégrate, llena de gracia',ant:'Cantaré eternamente Tus misericordias, Señor',ci:'B'},
     '2026-12-25':{t:'Navidad',n:'Natividad del Señor',e:'Solemnidad',c:'Blanco',ev:'Jn 1,1-18',tema:'El Verbo se hizo carne',ant:'Los confines de la tierra han contemplado la salvación de nuestro Dios',ci:'B'},
     '2026-12-27':{t:'Navidad',n:'Sagrada Familia',e:'',c:'Blanco',ev:'Lc 2,22-40',tema:'El niño crecía lleno de sabiduría',ant:'Dichosos los que temen al Señor y siguen sus caminos',ci:'B'},
-    '2027-01-03':{t:'Navidad',n:'II Domingo de Navidad',e:'',c:'Blanco',ev:'Jn 1,1-18',tema:'El Verbo se hizo carne',ant:'El Verbo se hizo carne y habitó entre nosotros',ci:'B'},
+    '2027-01-03':{t:'Navidad',n:'Epifanía del Señor',e:'Solemnidad',c:'Blanco',ev:'Mt 2,1-12',tema:'¡Levántate y resplandece, Jerusalén!',ant:'Se postrarán ante Ti, Señor, todos los pueblos de la tierra',ci:'B'},
     '2027-01-10':{t:'Navidad',n:'Bautismo del Señor',e:'',c:'Blanco',ev:'Mc 1,7-11',tema:'Tú eres mi Hijo amado',ant:'El Señor bendice a su pueblo con la paz',ci:'B'},
     '2027-01-17':{t:'Ordinario',n:'II Domingo del Tiempo Ordinario',e:'',c:'Verde',ev:'Jn 1,35-42',tema:'Hemos encontrado al Mesías',ant:'Aquí estoy, Señor, para hacer Tu voluntad',ci:'B'},
     '2027-01-24':{t:'Ordinario',n:'III Domingo del Tiempo Ordinario',e:'Domingo de la Palabra de Dios',c:'Verde',ev:'Mc 1,14-20',tema:'Venid conmigo y os haré pescadores de hombres',ant:'Señor, enséñame Tus caminos',ci:'B'},
