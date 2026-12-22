@@ -177,12 +177,13 @@
   "porque": "Lc 2,22-40 — Simeon toma al Nino en brazos en el templo."
  },
  "2027-01-03": {
-  "buscar": "Geertgen tot Sint Jans Nativity at Night",
-  "autor_esperado": "Geertgen",
-  "obra": "La Natividad de noche",
-  "autor": "Geertgen tot Sint Jans (1490)",
-  "museo": "National Gallery, Londres",
-  "porque": "Jn 1,1-18 — «La luz brilla en las tinieblas». Toda la luz nace del Nino."
+  "local": "img/liturgico/originales/2027-01-03-reyes-magos.png",
+  "foco_x": 0.4,
+  "licencia": "propia",
+  "obra": "La adoración de los Magos (imagen propia del coro)",
+  "autor": "Coro Pacem Deus",
+  "museo": "",
+  "porque": "Mt 2,1-12 — los Magos adoran al Nino y le ofrecen oro, incienso y mirra. Imagen de Renzo, del 22-dic-2026, al corregir el 3-ene-2027 a Epifania del Senor. Antes: Geertgen tot Sint Jans, La Natividad de noche (para Jn 1,1-18)."
  },
  "2027-01-10": {
   "buscar": "Piero della Francesca Baptism of Christ",
