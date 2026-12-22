@@ -212,6 +212,12 @@
     }
     /* En Bodas el tema está excluido: un interruptor que no hace nada confunde. */
     r._mostrar = (enFecha || forzado === '1') && r.motivo !== 'Modo Bodas';
+    /* El día entra en el estado interno aunque la etapa no cambie: los adornos
+       muestran textos que dependen de él («Faltan dos días para la
+       Nochebuena»). Sin esto, quien vuelve el 24 a la pestaña que abrió el 22
+       seguiría leyendo la cuenta del 22: evaluar() no vería ningún cambio y no
+       volvería a llamar a montar(). No se publica en estado(). */
+    r._hoy = hoy;
     return r;
   }
 
