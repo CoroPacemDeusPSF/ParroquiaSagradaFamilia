@@ -6,7 +6,7 @@
  *   @brief      Asistente AI litúrgico (consulta a Gemini con contexto del cancionero)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8r7
+ *   @version    v3.6.12
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -359,7 +359,10 @@
     p.push('6. En los momentos de texto fijo (Santo, Cordero) recomienda brevemente, sin justificación extensa.');
     p.push('');
     p.push('ESTRUCTURA DE LA MISA (en orden): Entrada · Piedad (Kyrie) · Gloria · Aleluya · Aclamación del Evangelio · Ofertorio · Santo · Cordero de Dios · Comunión · Salida.');
-    p.push('El Gloria y el Aleluya se omiten en Adviento y Cuaresma.');
+    /* v3.6.12: antes decía «El Gloria y el Aleluya se omiten en Adviento y
+       Cuaresma». El Aleluya solo se omite en Cuaresma; en Adviento se canta.
+       Misma regla que appliesGloria / appliesAleluya del módulo 23. */
+    p.push('El Gloria se omite en los domingos de Adviento y de Cuaresma (sí se canta en solemnidades y fiestas). El Aleluya se omite SOLO en Cuaresma, donde lo sustituye la Aclamación del Evangelio; en Adviento SÍ se canta.');
 
     if (lit) {
       p.push('');
