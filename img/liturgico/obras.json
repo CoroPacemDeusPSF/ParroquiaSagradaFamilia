@@ -161,12 +161,12 @@
   "porque": "Lc 1,26-38 — la Anunciacion."
  },
  "2026-12-25": {
-  "buscar": "Georges de La Tour Adoration of the Shepherds",
-  "autor_esperado": "La Tour",
-  "obra": "La adoracion de los pastores",
-  "autor": "Georges de La Tour (1644)",
-  "museo": "Musee du Louvre, Paris",
-  "porque": "Jn 1,1-18 — Natividad. Toda la luz del cuadro sale del Nino."
+  "local": "img/liturgico/originales/2026-12-25-navidad.png",
+  "licencia": "propia",
+  "obra": "El Nacimiento (imagen propia del coro)",
+  "autor": "Coro Pacem Deus",
+  "museo": "",
+  "porque": "Elegida por Renzo el 21-dic-2026 en lugar del La Tour (Natividad: el Nino en el pesebre con Maria, Jose y los pastores). Se muestra en la portada hasta el 25-dic inclusive. Antes: Georges de La Tour Adoration of the Shepherds."
  },
  "2026-12-27": {
   "buscar": "Rembrandt Simeon's Song of Praise",

@@ -6,7 +6,7 @@
  *   @brief      Pinta la portada según el color litúrgico y la ilustración de la semana
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.7r31
+ *   @version    v3.6.11r2
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -59,7 +59,8 @@
   var IMG_DIR = '../img/liturgico/';
   var IMG_EXT = '.webp';
 
-  var _key = null;
+  var _key = null;       // fecha cuyo fondo se muestra (domingo o solemnidad entre semana)
+  var _sundayKey = null; // el domingo próximo: de él sale el color, y es el respaldo
   var _applied = null;   // variante ya aplicada, para no repetir trabajo
 
   function normalizeColor(raw) {
@@ -91,6 +92,40 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
 
+  function todayKey() {
+    if (window.PDLima && typeof window.PDLima.todayKey === 'function') {
+      return window.PDLima.todayKey();
+    }
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  /* ── v3.6.11r2: SOLEMNIDADES ENTRE SEMANA ────────────────────────────────
+     Hasta ahora la portada llevaba siempre el fondo del domingo próximo, y las
+     celebraciones del calendario que no caen en domingo (Natividad, Todos los
+     Santos, Santa María…) nunca se veían, aunque tuvieran su imagen montada.
+     Renzo lo pidió para la Navidad de 2026: «usa hasta el 25 el fondo de
+     Navidad».
+
+     La regla, sin fechas escritas a mano: el fondo es el de la PRIMERA
+     celebración del calendario entre hoy y el domingo próximo. Casi siempre
+     es el propio domingo. La semana en que hay una solemnidad antes, manda
+     ella hasta su día inclusive, y al día siguiente vuelve el domingo.
+
+     Solo cambia el fondo. La tarjeta, el salmo, el SetList y el PDF siguen
+     siendo los del domingo (window.PDSunday), que es lo que el coro prepara.
+
+     Función pura, expuesta en PdLitBg.keyFor para poder probarla con
+     cualquier fecha. Las claves AAAA-MM-DD se comparan como texto. */
+  function keyFor(hoy, domingo, data) {
+    var mejor = domingo;
+    if (!data) return mejor;
+    for (var k in data) {
+      if (Object.prototype.hasOwnProperty.call(data, k) && k >= hoy && k < mejor) mejor = k;
+    }
+    return mejor;
+  }
+
   /* Vertical = móvil y tablet en vertical. Apaisado = escritorio y cualquier
      dispositivo girado. matchMedia se usa en vez de comparar innerWidth
      porque es justamente la forma del marco lo que decide. */
@@ -103,13 +138,18 @@
   function loadVariant(cover, variant) {
     if (_applied === variant) return;
 
-    /* Si el <head> ya precargó esta misma variante, se reutiliza su URL
-       absoluta: la petición sale de la caché y no se pide nada dos veces. */
+    /* Si el <head> ya precargó esta misma imagen, se reutiliza su URL
+       absoluta: la petición sale de la caché y no se pide nada dos veces.
+       v3.6.11r2: «la misma» es misma variante Y misma fecha. Antes bastaba la
+       variante, y lo que precargara el <head> se quedaba puesto aunque este
+       módulo hubiera calculado otra fecha (reloj del equipo fuera de la hora
+       de Lima, o la lista del <head> desfasada del calendario). */
     var booted = document.documentElement.getAttribute('data-lit-preload');
     var bootedVariant = document.documentElement.getAttribute('data-lit-boot-variant');
-    var url = (booted && bootedVariant === variant)
-      ? booted
-      : IMG_DIR + _key + '-' + variant + IMG_EXT;
+    var propia = IMG_DIR + _key + '-' + variant + IMG_EXT;
+    var mismaImagen = booted && bootedVariant === variant &&
+                      booted.indexOf('/' + _key + '-' + variant + IMG_EXT) !== -1;
+    var url = mismaImagen ? booted : propia;
     var probe = new Image();
     var t0 = (window.performance && performance.now) ? performance.now() : 0;
 
@@ -137,6 +177,15 @@
         loadVariant(cover, 'desktop');
         return;
       }
+      /* v3.6.11r2: la solemnidad entre semana no tiene fondo montado (hoy
+         les pasa a las de 2028). No es motivo para quedarse sin imagen: se
+         vuelve al fondo del domingo, que es lo que había antes de la regla. */
+      if (_key !== _sundayKey) {
+        console.log('[LitBg] Sin ilustración para ' + _key + ' — se usa la del domingo ' + _sundayKey + '.');
+        _key = _sundayKey;
+        loadVariant(cover, currentVariant());
+        return;
+      }
       /* No hay ilustración esta semana. Se retira el arranque del <head> —que
          había puesto un casi negro y la capa de imagen visible— para que
          aparezca el degradado del color litúrgico, que es el respaldo bueno. */
@@ -153,8 +202,11 @@
     var cover = document.querySelector('.ceremony.dominical .ceremony-cover');
     if (!cover) return;
 
-    _key = upcomingSundayKey();
-    var entry = (data && data[_key]) || null;
+    _sundayKey = upcomingSundayKey();
+    _key = keyFor(todayKey(), _sundayKey, data);
+    /* El color sigue al domingo, igual que la tarjeta: es su celebración la
+       que se anuncia. Solo la imagen puede adelantarse a una solemnidad. */
+    var entry = (data && data[_sundayKey]) || null;
 
     /* Fuera del calendario local o color desconocido: verde, que es el color
        del Tiempo Ordinario y el que la portada tuvo siempre. Degradar a lo de
@@ -188,6 +240,8 @@
   window.PdLitBg = {
     apply: apply,
     variant: currentVariant,
+    keyFor: keyFor,
+    key: function () { return _key; },
     preview: function (color) {
       document.body.setAttribute('data-lit-color', normalizeColor(color) || 'verde');
     }
