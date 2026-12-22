@@ -6,7 +6,7 @@
      @brief      Fondo de portada que cambia cada semana según el color litúrgico
      @author     Renzo Núñez Berdejo
      @project    Cancionero Dominical
-     @version    v3.6.7r50
+     @version    v3.6.11r3
 
    ──────────────────────────────────────────────────────────────────────────── */
 
@@ -45,17 +45,30 @@
    position:relative y overflow:hidden, así que los pseudoelementos quedan
    recortados y los hijos suben con z-index.
 
-   ORDEN EN EL BUNDLE: este archivo va ANTES de novios-mode.css a propósito.
-   El Modo Novios también redefine --theme-bg-cover-* y debe seguir ganando.
+   MODO NOVIOS: nada de este archivo pinta su portada. Su paleta (portada
+   transparente sobre el pergamino del body) vive en tokens.css, en el bloque
+   body.novios-mode, que carga ANTES que este archivo y con la misma
+   especificidad que body[data-lit-color]: por orden de cascada perdería.
+   Por eso cada regla de aquí que pinta la portada excluye a Novios en su
+   propio selector — las paletas, el suelo casi negro de lit-boot y las dos
+   capas (ver la sección «Modo Novios», al final).
+
+   La exclusión va dentro de :where(), que no suma especificidad: cada regla
+   pesa exactamente lo mismo que antes y sigue ganando o perdiendo frente a
+   las mismas reglas de siempre. Solo deja de aplicarse en Novios.
    ============================================================================ */
 
 /* ── Paletas por color litúrgico ──────────────────────────────────────────
    Cada paleta mantiene el mismo esqueleto que el verde original: cuatro
    paradas de oscuro a medio y un halo radial inferior. Todas se quedan en
    rangos oscuros para que el texto crema del encabezado siga legible SIN
-   depender del velo — el velo es refuerzo, no muleta. */
+   depender del velo — el velo es refuerzo, no muleta.
 
-body[data-lit-color="verde"] {
+   v3.6.11r3: no se aplican en Modo Novios. Hasta ahora le pisaban las paradas
+   transparentes de tokens.css y la portada crema salía con el degradado
+   oscuro del color litúrgico (con el texto sepia encima, ilegible). */
+
+body[data-lit-color="verde"]:where(:not(.novios-mode)) {
   --theme-bg-cover-stop-1: #0E1A0C;
   --theme-bg-cover-stop-2: #1A2E14;
   --theme-bg-cover-stop-3: #2A4A20;
@@ -64,7 +77,7 @@ body[data-lit-color="verde"] {
   --lit-scrim-tint: 14, 26, 12;
 }
 
-body[data-lit-color="morado"] {
+body[data-lit-color="morado"]:where(:not(.novios-mode)) {
   --theme-bg-cover-stop-1: #140C1E;
   --theme-bg-cover-stop-2: #241636;
   --theme-bg-cover-stop-3: #3A2456;
@@ -73,7 +86,7 @@ body[data-lit-color="morado"] {
   --lit-scrim-tint: 20, 12, 30;
 }
 
-body[data-lit-color="blanco"] {
+body[data-lit-color="blanco"]:where(:not(.novios-mode)) {
   --theme-bg-cover-stop-1: #1A1408;
   --theme-bg-cover-stop-2: #2E2410;
   --theme-bg-cover-stop-3: #4A3A18;
@@ -82,7 +95,7 @@ body[data-lit-color="blanco"] {
   --lit-scrim-tint: 26, 20, 8;
 }
 
-body[data-lit-color="rojo"] {
+body[data-lit-color="rojo"]:where(:not(.novios-mode)) {
   --theme-bg-cover-stop-1: #1A0808;
   --theme-bg-cover-stop-2: #340E12;
   --theme-bg-cover-stop-3: #561A20;
@@ -91,7 +104,7 @@ body[data-lit-color="rojo"] {
   --lit-scrim-tint: 26, 8, 8;
 }
 
-body[data-lit-color="rosa"] {
+body[data-lit-color="rosa"]:where(:not(.novios-mode)) {
   --theme-bg-cover-stop-1: #1C1014;
   --theme-bg-cover-stop-2: #341E28;
   --theme-bg-cover-stop-3: #563442;
@@ -149,8 +162,16 @@ body[data-lit-color="rosa"] {
        diferencia hasta que el módulo 36 fija el definitivo es imperceptible.
 
    Si esa semana no hay ilustración, el módulo 36 retira lit-boot al fallar la
-   precarga y vuelve el degradado del color litúrgico. */
-html.lit-boot .ceremony.dominical .ceremony-cover {
+   precarga y vuelve el degradado del color litúrgico.
+
+   v3.6.11r3: el suelo casi negro no se pinta en Modo Novios. lit-boot lo pone
+   el <head> antes de que exista el <body>, sin saber el modo, y se queda
+   puesto toda la sesión; en Novios la imagen y el velo están ocultos, así que
+   quedaba el negro desnudo bajo el texto sepia (contraste 1,9). Mientras dura
+   el sello de entrada el body aún no lleva novios-mode y la portada es la
+   pública completa (suelo, imagen y velo); al ponerse la clase, las tres
+   cosas se retiran en el mismo recálculo de estilos. */
+html.lit-boot :where(body:not(.novios-mode)) .ceremony.dominical .ceremony-cover {
   background: #0B0709;
 }
 
@@ -236,7 +257,9 @@ html.lit-boot .ceremony.dominical .ceremony-cover::after {
 
 /* ── Modo Novios ─────────────────────────────────────────────────────────
    La portada de los novios tiene su propia identidad (fondo claro, paleta
-   sepia). Nada de imagen litúrgica ni velo ahí. */
+   sepia). Nada de imagen litúrgica ni velo ahí. El degradado del color
+   litúrgico y el suelo de lit-boot tampoco: esos se excluyen arriba, en el
+   selector de cada regla. */
 body.novios-mode .ceremony.dominical .ceremony-cover::before,
 body.novios-mode .ceremony.dominical .ceremony-cover::after {
   display: none;
