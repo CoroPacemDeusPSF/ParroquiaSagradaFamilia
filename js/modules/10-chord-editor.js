@@ -6,7 +6,7 @@
  *   @brief      Editor fullscreen de acordes con guardado en Firebase
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.2.46
+ *   @version    v3.6.12r5
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -17,6 +17,12 @@
    Editor de acordes (Modo Coro) — fullscreen + Firebase
 
    MUY CRÍTICO. openChordEditor(), normalizeChord, isValidChord, write/read a Firebase. NO TOCAR LÓGICA.
+
+   v3.6.12r5 (22-dic-2026, con el sí expreso de Renzo): filas de acordes con
+   separadores. Se añadió parseChordRow (sección 7) y la usan refreshHighlight
+   y textToHtml en lugar de exigir que todos los tokens fueran acordes.
+   normalizeChord, isValidChord, openChordEditor y la lectura y escritura en
+   Firebase NO cambiaron.
 
    ORDEN DE CARGA: posición 10 de 24 (orden DOM original).
    El orden importa: este script puede depender de globals definidos por
@@ -77,13 +83,11 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
       // Empty line
       if (!trimmed) return '';
 
-      // Check if every token is a valid chord
-      var tokens = trimmed.split(/\s+/).filter(Boolean);
-      var allChords = tokens.length > 0 && tokens.every(function(t) {
-        return isValidChord(t);
-      });
+      // Fila de acordes: al menos un acorde y, aparte de acordes, solo
+      // separadores (| // … (x2)). Ver parseChordRow.
+      var row = parseChordRow(line);
 
-      if (allChords) {
+      if (row) {
         /* Colorear cada acorde y normalizarlo en vivo SOLO cuando la
            normalización no cambia el largo del token. Esto preserva la UX
            histórica (ej: SOLM → Solm, lam → Lam, mim → Mim) sin causar el
@@ -92,12 +96,27 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
            agrega 2, Cmaj7 → DOmaj7 agrega 1). En esos casos dejamos el
            texto original en el highlight; la normalización completa se
            aplica al guardar, momento en el que el usuario ya ve el
-           diálogo "se normalizaron N línea(s)" y decide si confirma. */
-        return line.replace(/\S+/g, function(token) {
-          var normalized = normalizeChord(token);
-          var displayToken = (normalized.length === token.length) ? normalized : token;
-          return '<span class="hl-chord">' + escHtml(displayToken) + '</span>';
-        });
+           diálogo "se normalizaron N línea(s)" y decide si confirma.
+           Los separadores se pintan como texto normal, sin tocar: el
+           resalte debe tener exactamente los mismos caracteres que el
+           textarea. */
+        var painted = '';
+        var cursor = 0;
+        for (var p = 0; p < row.length; p++) {
+          var piece = row[p];
+          painted += escHtml(line.substring(cursor, piece.start));
+          if (piece.kind === 'sep') {
+            painted += escHtml(piece.text);
+          } else {
+            var normalized = piece.literal ? piece.text : normalizeChord(piece.text);
+            var displayToken = (normalized.length === piece.text.length) ? normalized : piece.text;
+            painted += escHtml(piece.pre) +
+              '<span class="hl-chord">' + escHtml(displayToken) + '</span>' +
+              escHtml(piece.post);
+          }
+          cursor = piece.end;
+        }
+        return painted + escHtml(line.substring(cursor));
       }
 
       // Regular lyric line
@@ -411,6 +430,103 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     return parseChord(clean) !== null;
   }
 
+  // 7. Filas de acordes con separadores (v3.6.12r5)
+  // Una fila de acordes puede llevar signos que no son acordes: barras de
+  // compás (|  ||  |:  :|), //, %, puntos suspensivos, un guion suelto y
+  // marcas de repetición como (x2) o (bis). Hasta la v3.6.12r4 bastaba uno
+  // de ellos para que TODA la fila se tomara por letra: no se resaltaba en
+  // el editor y, al guardar, perdía sus <span class="chord"> sin aviso, así
+  // que dejaba de pintarse y de transportarse.
+  // Ahora una fila es de acordes si tiene al menos un acorde y todo lo demás
+  // son separadores, que se conservan tal cual, sin envolver.
+  // isValidChord y normalizeChord no cambian: una fila que antes era de
+  // acordes da exactamente el mismo resultado que antes.
+  var CHORD_ROW_SEPARATOR_RE = /^(?:\|+|\/{1,2}|%|:|…+|\.{2,}|[-–—]+|\((?:[xX×]\d{1,2}|\d{1,2}[xX×]|bis|Bis|BIS)\)|[xX×]\d{1,2}|\d{1,2}[xX×])$/;
+
+  function isChordRowSeparator(token) {
+    return CHORD_ROW_SEPARATOR_RE.test(token);
+  }
+
+  // Analiza una línea. Devuelve null si NO es una fila de acordes (hay
+  // letra, o no hay ningún acorde). Si lo es, devuelve sus piezas en orden:
+  //   { start, end, kind: 'chord' | 'sep', text, pre, post, literal }
+  // En una pieza 'chord', pre y post son guiones, dos puntos o paréntesis
+  // pegados por fuera del acorde ("LA-", ":SOL", "(SOL"): se conservan sin
+  // envolver. Con literal, el acorde se escribe sin normalizar.
+  function parseChordRow(line) {
+    var pieces = [];
+    var chordCount = 0;
+    // Las barras de compás separan aunque vayan pegadas al acorde (|SOL RE|);
+    // ningún acorde lleva "|", así que el resto de filas se trocea igual que
+    // antes (por espacios).
+    var re = /\|+|[^\s|]+/g;
+    var m;
+    while ((m = re.exec(line)) !== null) {
+      var text = m[0];
+      var piece = {
+        start: m.index, end: m.index + text.length,
+        kind: 'chord', text: text, pre: '', post: ''
+      };
+      if (isValidChord(text)) {
+        chordCount++;
+      } else if (isChordRowSeparator(text)) {
+        piece.kind = 'sep';
+      } else {
+        // Un acorde es corto: no se buscan afijos en un token enorme (texto
+        // pegado por error), que haría lento el resalte.
+        var affix = text.length <= 40 ? /^([-:]*)(.*?)([-:]*)$/.exec(text) : null;
+        if (affix && affix[2] && isValidChord(affix[2])) {
+          piece.pre = affix[1];
+          piece.text = affix[2];
+          piece.post = affix[3];
+          chordCount++;
+        } else {
+          return null;
+        }
+      }
+      pieces.push(piece);
+    }
+    if (chordCount === 0) return null;
+
+    // ¿Es una fila que antes se guardaba como letra (lleva algún separador
+    // o afijo)? Entonces no puede perder ningún carácter al pasar a fila de
+    // acordes. normalizeChord quita los paréntesis, así que aquí se apartan:
+    //  - los que rodean un acorde o un grupo, "(SOL RE) x2", pasan a pre y
+    //    post y quedan fuera del span;
+    //  - un acorde con paréntesis interiores, "DO7(9)", se marca `literal`
+    //    y se escribe tal como está, sin normalizar.
+    // Las filas sin separadores no pasan por aquí: siguen exactamente igual
+    // que antes (normalizeChord les quita los paréntesis, con el aviso
+    // «Se normalizaron…» al guardar).
+    var hadSeparator = false;
+    for (var s = 0; s < pieces.length; s++) {
+      if (pieces[s].kind === 'sep' || pieces[s].pre || pieces[s].post) { hadSeparator = true; break; }
+    }
+    if (hadSeparator) {
+      for (var c = 0; c < pieces.length; c++) {
+        var chord = pieces[c];
+        if (chord.kind !== 'chord') continue;
+        var paren = /^(\(*)([^()]*(?:\([^()]*\)[^()]*)*)(\)*)$/.exec(chord.text);
+        if (paren && paren[2]) {
+          chord.pre += paren[1];
+          chord.text = paren[2];
+          chord.post = paren[3] + chord.post;
+        }
+        if (/[()]/.test(chord.text)) chord.literal = true;
+      }
+    }
+    return pieces;
+  }
+
+  // Única definición de «fila de acordes» del cancionero: la usa también el
+  // PDF (módulo 26d), para que lo que el editor marca como acordes sea lo
+  // que el PDF pinta como acordes.
+  window.PDChordRow = {
+    parse: parseChordRow,
+    isChordRow: function(line) { return parseChordRow(line) !== null; },
+    isSeparator: isChordRowSeparator
+  };
+
   function isHeaderLine(line) {
     var t = line.trim();
     return t.startsWith('═') || t.startsWith('==') || t.startsWith('♫') || t.startsWith('⚠') ||
@@ -463,33 +579,32 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
       // Empty line
       if (!trimmed) { result.push(''); continue; }
 
-      // Check if line is all chords (every non-space token is a chord)
+      // Fila de acordes: al menos un acorde y, aparte de acordes, solo
+      // separadores (| // … (x2)). Ver parseChordRow.
       var tokens = trimmed.split(/\s+/);
-      var allChords = tokens.length > 0 && tokens.every(function(t) {
-        return isValidChord(t);
-      });
+      var row = parseChordRow(line);
 
-
-      if (allChords && tokens.length > 0) {
+      if (row) {
         // Rebuild line preserving spacing, wrapping each chord
         var rebuilt = line;
         // Replace each chord token with <span class="chord">
         // Work from right to left to preserve positions
-        var matches = [];
-        var re = /\S+/g;
-        var m;
-        while ((m = re.exec(line)) !== null) {
-          matches.push({ start: m.index, end: m.index + m[0].length, text: m[0] });
-        }
-        for (var j = matches.length - 1; j >= 0; j--) {
-          var mt = matches[j];
-          // Wrap compound chords (DO-MI7) — each part gets its own span
-          // Auto-correct notation: lam→Lam, LAm→Lam, do→DO, etc.
-          var chordParts = mt.text.split('-');
-          var wrapped = chordParts.map(function(cp) {
-            return '<span class="chord">' + escHtml(normalizeChord(cp)) + '</span>';
-          }).join('-');
-          rebuilt = rebuilt.substring(0, mt.start) + wrapped + rebuilt.substring(mt.end);
+        for (var j = row.length - 1; j >= 0; j--) {
+          var piece = row[j];
+          var wrapped;
+          if (piece.kind === 'sep') {
+            // Separador: se conserva tal cual, sin envolver
+            wrapped = escHtml(piece.text);
+          } else {
+            // Wrap compound chords (DO-MI7) — each part gets its own span
+            // Auto-correct notation: lam→Lam, LAm→Lam, do→DO, etc.
+            var chordParts = piece.text.split('-');
+            var keepAsTyped = piece.literal === true;
+            wrapped = escHtml(piece.pre) + chordParts.map(function(cp) {
+              return '<span class="chord">' + escHtml(keepAsTyped ? cp : normalizeChord(cp)) + '</span>';
+            }).join('-') + escHtml(piece.post);
+          }
+          rebuilt = rebuilt.substring(0, piece.start) + wrapped + rebuilt.substring(piece.end);
         }
         result.push(rebuilt);
       } else {

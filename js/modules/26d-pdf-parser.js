@@ -6,7 +6,7 @@
  *   @brief      Parser semántico de body_html y chords_html para el generador PDF
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.2.46
+ *   @version    v3.6.12r5
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -203,7 +203,9 @@
    *   - Sufijos: 7, 9, maj7, sus, dim, aug, +
    *   - Slash chords: Lam/SOL, FA/LA, Rem/DO
    *
-   * Una línea es "de acordes" si TODOS sus tokens son acordes válidos.
+   * Una línea es "de acordes" si tiene al menos un acorde y, aparte de
+   * acordes, solo separadores (ver isChordLine). El patrón de abajo es el
+   * criterio de respaldo.
    */
   const NOTE_PATTERN = '(?:DO|RE|MI|FA|SOL|LA|SI|Do|Re|Mi|Fa|Sol|La|Si|[A-G])';
   const CHORD_RE = new RegExp(
@@ -217,6 +219,18 @@
   );
 
   function isChordLine(line) {
+    /* v3.6.12r5: la definición de «fila de acordes» es la del editor
+       (módulo 10, window.PDChordRow): los mismos acordes válidos y los
+       mismos separadores (| // … (x2)). Así lo que el editor marca como
+       acordes es lo que el PDF pinta como acordes. Antes este módulo tenía
+       su propio criterio, más corto: una fila con una barra, con puntos
+       suspensivos o con un acorde como LAadd9 o (DO) salía en letra normal.
+       El criterio propio queda solo de respaldo, por si este módulo se
+       carga en una página sin el editor. */
+    if (global.PDChordRow && typeof global.PDChordRow.isChordRow === 'function') {
+      return global.PDChordRow.isChordRow(line);
+    }
+
     const tokens = line.trim().split(/\s+/);
     if (tokens.length === 0) return false;
 
