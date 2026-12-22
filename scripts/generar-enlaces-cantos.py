@@ -75,10 +75,21 @@ def texto_plano(fragmento):
     return " ".join(html.unescape(sin_tags).split())
 
 
+# Lo que no es un verso y no debe salir en la vista previa (v3.6.12r4):
+#   - las notas tecnicas de la letra, <p class="song-note ...">: «Tonalidad:
+#     MIm (+3)», «Capo +1», el nombre de quien arreglo el canto. Seis cantos
+#     abrian su vista previa con una de ellas en lugar del primer verso.
+#   - un verso que es solo tarareo («Mmmm Mmmm», cpd-168): se canta, pero en
+#     una vista previa parece un error.
+NOTA_RE = re.compile(r'<p[^>]*class="[^"]*\bsong-note\b[^"]*"[^>]*>.*?</p>', re.S)
+TARAREO_RE = re.compile(r"^(?:m{2,}[\s,.…]*)+$", re.I)
+
+
 def primeras_lineas(body_html, cuantas=2):
     """Primeros versos de la letra (los <p> de la primera estrofa o coro)."""
-    lineas = [texto_plano(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", body_html, re.S)]
-    lineas = [l for l in lineas if l]
+    sin_notas = NOTA_RE.sub("", body_html)
+    lineas = [texto_plano(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", sin_notas, re.S)]
+    lineas = [l for l in lineas if l and not TARAREO_RE.match(l)]
     return lineas[:cuantas]
 
 
