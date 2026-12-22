@@ -6,7 +6,7 @@
      @brief      Sistema de design tokens: paleta, espaciado, tipografía, animación, breakpoints
      @author     Renzo Núñez Berdejo
      @project    Cancionero Dominical
-     @version    v3.6.8r8
+     @version    v3.6.11r3
 
    ──────────────────────────────────────────────────────────────────────────── */
 
@@ -493,15 +493,19 @@ body.novios-mode {
   /* ── Portada Modo Novios: textos personalizados para los novios ──
      Eyebrow "Coro Pacem Deus" → más oscuro (sepia profunda) y opaco
        para darle protagonismo como marca principal del coro.
-     Título → reducido al 50% del tamaño original, color sepia medio
-       (menos oscuro que el original) — pasa a ser subtítulo, no protagonista.
+     Título → reducido al 50% del tamaño original — pasa a ser subtítulo, no
+       protagonista. v3.6.11r3: sepia profunda como el resto de la portada.
+       La sepia media daba 3,7:1 sobre el pergamino real del body (medido en
+       captura; el 4,93 de la paleta es sobre un crema más claro) y el título
+       mide 8 px, donde el mínimo AA es 4,5. El menor peso visual ya lo da el
+       tamaño; con la sepia profunda queda en 7,5:1.
      Date → sepia profunda con buen contraste para "Cantamos al Amor de
        los Amores" (texto reemplazado por JS desde 28-novios-mode.js). */
 
   --theme-cover-eyebrow-color:   var(--color-sepia-deep);   /* #4A3F2C — AAA */
   --theme-cover-eyebrow-opacity: 1;                          /* sin opacidad: protagonismo */
 
-  --theme-cover-title-color:     var(--color-sepia-mid);    /* #7A6E50 — AA, menos peso visual */
+  --theme-cover-title-color:     var(--color-sepia-deep);   /* #4A3F2C — AAA (antes sepia media, 3,7:1) */
   --theme-cover-title-shadow:    none;                       /* sin halo verde residual */
   --theme-cover-title-scale:     0.5;                        /* mitad del tamaño original */
 
