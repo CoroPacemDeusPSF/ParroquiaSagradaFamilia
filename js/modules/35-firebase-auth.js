@@ -8,7 +8,7 @@
  *               reglas validan auth.uid contra la lista de administradores.
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8
+ *   @version    v3.6.12
  *
  * ────────────────────────────────────────────────────────────────────────────
  */

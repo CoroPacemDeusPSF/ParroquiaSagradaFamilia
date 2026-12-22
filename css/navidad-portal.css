@@ -1,0 +1,25 @@
+/* ────────────────────────────────────────────────────────────────────────────
+ * Coro Pacem Deus — Parroquia Sagrada Familia
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ *   @file       css/navidad-portal.css
+ *   @brief      Tema de Navidad del portal, index.html (por ahora, vacío)
+ *   @project    Cancionero Dominical
+ *   @version    v3.6.12
+ *
+ * ────────────────────────────────────────────────────────────────────────────
+ */
+
+/* ============================================================================
+   Hoja aparte porque el portal no usa el bundle ni los tokens --theme-*: tiene
+   su propia paleta (--gold, --cream, --brown…) en css/style.css.
+
+   Mismo contrato que css/components/navidad.css: todo bajo
+   html[data-tiempo="navidad"], adornos con clase nv-*, movimiento solo con
+   opacity y transform y apagado con data-movimiento="no" y con
+   prefers-reduced-motion.
+
+   Aquí el atributo lo pone SOLO el script del <head>: el portal no carga el
+   calendario (módulo 21) ni el módulo 40, así que nadie corrige la lista de
+   rangos después. Por eso scripts/comprobar-navidad.js también la comprueba.
+   ============================================================================ */

@@ -7,7 +7,7 @@
                  de modos, bloque de cuenta e interruptor de Edición
      @author     Renzo Núñez Berdejo
      @project    Cancionero Dominical
-     @version    v3.6.8
+     @version    v3.6.12
 
    ──────────────────────────────────────────────────────────────────────────── */
 
@@ -24,6 +24,7 @@
        #pd-mode-menu           panel desplegable (role="dialog")
          .pd-mode-group        radiogroup con las filas de modo
            .pd-mode-item       una fila por modo (Pública, Coro, Bodas)
+         .pd-amb               grupo «Ambiente» (módulo 40), sin sesión
          .pd-mode-account      bloque de sesión + interruptor de Edición
 
    DOS PALETAS
@@ -240,9 +241,15 @@ body.dev-mode #pd-back-bar::after {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35),
               0 0 0 1px rgba(200, 163, 106, 0.2);
   padding-bottom: 0.2rem;
-  /* clip, no hidden: recorta el fondo de las filas en las esquinas
-     redondeadas sin crear un contexto de desplazamiento. */
-  overflow: clip;
+  /* v3.6.12: el alto depende de la sesión, de la temporada y de las notas
+     (hasta unos 32rem). Cuelga de una barra fija, así que lo que no cabe solo
+     se alcanza desplazando por dentro; si cabe, no aparece ninguna barra. De
+     paso recorta el fondo de las filas en las esquinas redondeadas.
+     dvh: en móvil, 100vh cuenta también lo que tapa la barra del navegador. */
+  max-height: calc(100vh - 4.5rem);
+  max-height: calc(100dvh - 4.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
   text-align: left;
 }
 .pd-mode-menu.open {
@@ -379,6 +386,107 @@ body.dev-mode #pd-back-bar::after {
   background: rgba(200, 148, 60, 0.45);
   margin: 0.35rem 0.9rem 0.1rem;
 }
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   AMBIENTE (v3.6.12)
+   ════════════════════════════════════════════════════════════════════════
+   Dos interruptores para todo visitante: el tema de Navidad (solo en
+   temporada) y el movimiento de fondo (todo el año). Misma pieza que el
+   interruptor de Edición, con clases propias porque aquel solo se muestra con
+   sesión de administrador. Encendido va en dorado y no en ámbar: el ámbar
+   avisa de que se puede escribir, y esto es una preferencia inofensiva.
+   ════════════════════════════════════════════════════════════════════════ */
+.pd-amb { padding-bottom: 0.25rem; }
+
+.pd-amb-head {
+  font-size: 0.58rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #7A5C3E;
+  padding: 0.5rem 0.9rem 0.1rem;
+}
+
+.pd-amb-fila {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.4rem;
+  padding: 0.3rem 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s var(--easing-default);
+  -webkit-tap-highlight-color: transparent;
+}
+.pd-amb-fila[hidden] { display: none; }
+.pd-amb-fila:hover { background: rgba(200, 148, 60, 0.10); }
+
+/* Como en .pd-mode-switch: el control real sigue ahí, fuera de la vista. */
+.pd-amb-fila input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.pd-amb-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #5A3D1F;
+}
+
+.pd-amb-track {
+  position: relative;
+  display: block;
+  width: 2.1rem;
+  height: 1.15rem;
+  border-radius: var(--radius-pill);
+  background: #A8977A;
+  flex-shrink: 0;
+  transition: background 0.2s var(--easing-default);
+}
+.pd-amb-track::after {
+  content: '';
+  position: absolute;
+  top: 0.1rem;
+  left: 0.1rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: #FFFDF7;
+  box-shadow: 0 1px 3px rgba(60, 45, 20, 0.35);
+  transition: transform var(--duration-base) var(--easing-default);
+}
+.pd-amb-fila input:checked + .pd-amb-track { background: var(--color-accent-deep); }
+.pd-amb-fila input:checked + .pd-amb-track::after { transform: translateX(0.95rem); }
+.pd-amb-fila input:focus-visible + .pd-amb-track {
+  outline: 2px solid var(--color-accent-deep);
+  outline-offset: 2px;
+}
+
+/* El sistema pide reducir el movimiento: manda él, y la nota lo explica. */
+.pd-amb-fila:has(input:disabled) { cursor: default; background: none; }
+.pd-amb-fila input:disabled ~ .pd-amb-track { opacity: 0.5; }
+
+.pd-amb-nota {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #7A5C3E;
+  padding: 0 0.9rem 0.3rem;
+}
+.pd-amb-nota[hidden] { display: none; }
 
 
 /* ════════════════════════════════════════════════════════════════════════

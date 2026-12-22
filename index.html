@@ -40,8 +40,34 @@
   gtag('js', new Date());
   gtag('config', 'G-XCNZSLLBHQ');
 </script>
-<link rel="stylesheet" href="css/style.css">
+<!-- Tema de Navidad: arranque sin parpadeo (v3.6.12). COPIA EXACTA del script de
+     cancioneros/dominical.html; allí está explicado. Aquí no hay calendario que
+     lo corrija después: tras cambiar los rangos o ampliar el calendario, correr
+     node scripts/comprobar-navidad.js -->
+<script>
+(function(){
+  try{
+    var R=[['2026-12-21','2027-01-10'],['2027-12-20','2028-01-09'],['2028-12-21','2029-01-07']];
+    var h=document.documentElement,q=location.search,pref='',mov='',modo='';
+    try{
+      pref=localStorage.getItem('pdNavidad'); mov=localStorage.getItem('pdMovimiento');
+      modo=localStorage.getItem('pdMode')||'';
+    }catch(e){/* sin almacenamiento: valores por defecto */}
+    if(mov==='off')h.setAttribute('data-movimiento','no');
+    var m=/[?&]navidad=(1|0|\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:&|$)/.exec(q),f=m?m[1]:'';
+    if(f==='0'||/[?&]modo=novios(&|$)/.test(q)||modo.indexOf('bodas')===0)return;
+    if(f!=='1'&&pref==='off')return;
+    var hoy=f.length===10?f:new Date(Date.now()-18e6).toISOString().slice(0,10),si=f==='1';
+    for(var i=0;i<R.length;i++){if(hoy>=R[i][0]&&hoy<=R[i][1])si=true;}
+    if(!si)return;
+    h.setAttribute('data-tiempo','navidad');
+    h.setAttribute('data-navidad-etapa',hoy.slice(5,7)==='12'&&hoy.slice(5)<='12-24'?'espera':'natividad');
+  }catch(e){/* si algo falla aquí, el módulo 40 hace su trabajo igual */}
+})();
+</script>
+<link rel="stylesheet" href="css/style.css?v=3.6.12">
 <link rel="stylesheet" href="css/acceso.css?v=3.6.10r2">
+<link rel="stylesheet" href="css/navidad-portal.css?v=3.6.12">
 </head>
 <body>
 
@@ -61,7 +87,7 @@
      NAV
 ══════════════════════════════════════════ -->
 <nav class="site-nav">
-  <a href="#inicio" class="nav-logo">Pacem Deus <span style="font-family:'Cinzel',serif;font-size:0.5rem;letter-spacing:0.1em;color:var(--gold);opacity:0.5;vertical-align:baseline;margin-left:0.3rem;">v3.6.11r2</span></a>
+  <a href="#inicio" class="nav-logo">Pacem Deus <span style="font-family:'Cinzel',serif;font-size:0.5rem;letter-spacing:0.1em;color:var(--gold);opacity:0.5;vertical-align:baseline;margin-left:0.3rem;">v3.6.12</span></a>
   <ul class="nav-links">
     <li><a href="#inicio">Inicio</a></li>
     <li><a href="#cancioneros">Cancioneros</a></li>

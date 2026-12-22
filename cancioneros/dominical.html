@@ -81,6 +81,11 @@
      ser. Debe dar SIEMPRE el mismo resultado que PDSunday.key(); si algún día
      cambia la definición del domingo, hay que tocar los dos sitios.
 
+     v3.6.12 — «Hoy» es el día de LIMA, no el del equipo, como en PDLima. Hasta
+     ahora un equipo adelantado (hora europea, UTC) precargaba al anochecer la
+     imagen del día siguiente y el módulo 36 tenía que cambiarla a la vista.
+     El Perú está siempre en UTC-5: se restan 5 horas (18e6 ms) y se lee en UTC.
+
      v3.6.11r2 — SOLEMNIDADES ENTRE SEMANA. Si antes del domingo hay una
      celebración del calendario que no cae en domingo (Natividad, Todos los
      Santos…), la portada lleva SU fondo hasta ese día inclusive, y al día
@@ -92,14 +97,42 @@
      de 2028, añadir aquí las nuevas. Si la lista y el calendario discreparan,
      manda el módulo 36: descarta lo precargado y pone lo suyo. -->
 
+<!-- ══ TEMA DE NAVIDAD: ARRANQUE SIN PARPADEO (v3.6.12) ═══════════════════
+     Pone data-tiempo="navidad" y data-navidad-etapa en <html> antes del CSS, y
+     data-movimiento="no" si el visitante apagó el movimiento de fondo.
+     Los rangos R están escritos a mano porque el calendario aún no cargó; el
+     módulo 40 los confirma o corrige después. El mismo script va en index.html
+     y la misma lista en el módulo 40: tras cambiarla o ampliar el calendario,
+     correr  node scripts/comprobar-navidad.js
+     ?navidad=1 fuerza · =0 apaga · =AAAA-MM-DD simula esa fecha. -->
 <script>
 (function(){
   try{
-    var p=function(n){return (n<10?'0':'')+n;};
-    var f=function(x){return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());};
-    var d=new Date(); d.setHours(12,0,0,0);
+    var R=[['2026-12-21','2027-01-10'],['2027-12-20','2028-01-09'],['2028-12-21','2029-01-07']];
+    var h=document.documentElement,q=location.search,pref='',mov='',modo='';
+    try{
+      pref=localStorage.getItem('pdNavidad'); mov=localStorage.getItem('pdMovimiento');
+      modo=localStorage.getItem('pdMode')||'';
+    }catch(e){/* sin almacenamiento: valores por defecto */}
+    if(mov==='off')h.setAttribute('data-movimiento','no');
+    var m=/[?&]navidad=(1|0|\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:&|$)/.exec(q),f=m?m[1]:'';
+    if(f==='0'||/[?&]modo=novios(&|$)/.test(q)||modo.indexOf('bodas')===0)return;
+    if(f!=='1'&&pref==='off')return;
+    var hoy=f.length===10?f:new Date(Date.now()-18e6).toISOString().slice(0,10),si=f==='1';
+    for(var i=0;i<R.length;i++){if(hoy>=R[i][0]&&hoy<=R[i][1])si=true;}
+    if(!si)return;
+    h.setAttribute('data-tiempo','navidad');
+    h.setAttribute('data-navidad-etapa',hoy.slice(5,7)==='12'&&hoy.slice(5)<='12-24'?'espera':'natividad');
+  }catch(e){/* si algo falla aquí, el módulo 40 hace su trabajo igual */}
+})();
+</script>
+<script>
+(function(){
+  try{
+    var f=function(x){return x.toISOString().slice(0,10);};
+    var d=new Date(Date.now()-18e6);
     var hoy=f(d);
-    d.setDate(d.getDate()+((7-d.getDay())%7));
+    d.setUTCDate(d.getUTCDate()+((7-d.getUTCDay())%7));
     var k=f(d);
     var entre=['2026-12-25','2027-11-01','2027-12-25','2028-01-01','2028-08-15','2028-11-01','2028-12-25'];
     for(var i=0;i<entre.length;i++){ if(entre[i]>=hoy && entre[i]<k){ k=entre[i]; break; } }
@@ -118,7 +151,7 @@
   }catch(e){/* si algo falla aquí, el módulo 36 hace su trabajo igual */}
 })();
 </script>
-<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.11r2">
+<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.12">
 <!-- flatpickr (date picker) — cargado desde cdnjs. v3.6.0r3 reemplazó
      el rodillo custom buggy por esta librería madura (~30KB, MIT). -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
@@ -288,6 +321,26 @@
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </button>
+      </div>
+
+      <div class="pd-mode-sep"></div>
+
+      <!-- Ambiente (v3.6.12): para todo visitante, sin sesión. Lo gobierna el
+           módulo 40, con escuchas propias de 'change'. La primera fila solo se
+           muestra en temporada de Navidad; la segunda, todo el año. -->
+      <div class="pd-amb" role="group" aria-labelledby="pd-amb-titulo">
+        <div class="pd-amb-head" id="pd-amb-titulo">Ambiente</div>
+        <label class="pd-amb-fila" id="pd-amb-fila-navidad" for="pd-amb-navidad" hidden>
+          <span class="pd-amb-txt">Ambiente navideño</span>
+          <input type="checkbox" id="pd-amb-navidad" role="switch" checked>
+          <span class="pd-amb-track" aria-hidden="true"></span>
+        </label>
+        <label class="pd-amb-fila" for="pd-amb-movimiento">
+          <span class="pd-amb-txt">Movimiento de fondo</span>
+          <input type="checkbox" id="pd-amb-movimiento" role="switch" checked>
+          <span class="pd-amb-track" aria-hidden="true"></span>
+        </label>
+        <p class="pd-amb-nota" id="pd-amb-nota" hidden>Tu dispositivo pide reducir el movimiento</p>
       </div>
 
       <div class="pd-mode-sep"></div>
@@ -624,12 +677,12 @@
 
 <div class="ceremony dominical active" id="ceremony-dominical">
   <!-- Animated background: soft golden light particles -->
-  <canvas id="pd-dominical-canvas"></canvas>
+  <canvas id="pd-dominical-canvas" aria-hidden="true"></canvas>
 
 
   <div class="ceremony-cover">
     <div class="ceremony-icon" id="pd-coro-trigger"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 4L12 24v32h40V24L32 4z"/><line x1="32" y1="4" x2="32" y2="18"/><line x1="26" y1="12" x2="38" y2="12"/><rect x="24" y="38" width="16" height="18" rx="8"/><path d="M12 56h40"/></svg></div>
-    <span class="cancionero-version">v3.6.11r2</span>
+    <span class="cancionero-version">v3.6.12</span>
     <p class="ceremony-eyebrow ceremony-eyebrow--script">Coro Pacem Deus</p>
     <h2 class="ceremony-title">Cancionero Dominical</h2>
     <p class="ceremony-date">Parroquia de la Sagrada Familia</p>
@@ -696,7 +749,7 @@
 
 
 
-<script src="../js/modules/09-particles-fireflies.js?v=3.2.44r5"></script>
+<script src="../js/modules/09-particles-fireflies.js?v=3.6.12"></script>
 
 <script src="../js/modules/10-chord-editor.js?v=3.2.44r5"></script>
 
@@ -706,8 +759,8 @@
      una acción que requiere sesión).
      v3.6.8: además comprueba permisos de administrador (AuthGate.isAdmin),
      de lo que dependen el Modo Bodas y la capa de Edición. -->
-<script src="../js/modules/35-firebase-auth.js?v=3.6.8"></script>
-<script src="../js/modules/11-dev-mode.js?v=3.6.8"></script>
+<script src="../js/modules/35-firebase-auth.js?v=3.6.12"></script>
+<script src="../js/modules/11-dev-mode.js?v=3.6.12"></script>
 
 <script src="../js/modules/12-chord-fullscreen-fit.js?v=3.2.46r20"></script>
 <script src="../js/modules/12d-fullscreen-diag.js?v=3.6.8"></script>
@@ -776,6 +829,9 @@
 <script src="../js/modules/22-effects-emanation.js?v=3.6.7r15"></script>
 <!-- 36: portada litúrgica dinámica. DESPUÉS del 21, que publica window.LITURGICAL_DATA. -->
 <script src="../js/modules/36-liturgical-background.js?v=3.6.11r2"></script>
+<!-- 40: tema de Navidad. Después del 09 (partículas), del 21 (calendario) y del
+     36. Descarga por su cuenta el 41 (adornos) solo si el tema se activa. -->
+<script src="../js/modules/40-navidad.js?v=3.6.12"></script>
 <!-- 37: caida de las letras del tema del Evangelio. Despues del 21. -->
 <script src="../js/modules/37-lit-theme-animation.js?v=3.6.7r22"></script>
 

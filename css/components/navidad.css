@@ -1,0 +1,58 @@
+/* ────────────────────────────────────────────────────────────────────────────
+ * Coro Pacem Deus — Parroquia Sagrada Familia
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ *   @file       css/components/navidad.css
+ *   @brief      Tema de Navidad del cancionero (por ahora, solo la base)
+ *   @project    Cancionero Dominical
+ *   @version    v3.6.12
+ *
+ * ────────────────────────────────────────────────────────────────────────────
+ */
+
+/* ============================================================================
+   CONTRATO DEL TEMA
+   ============================================================================
+   Se enciende y se apaga con un atributo de <html>; lo pone el script del
+   <head> y lo confirma js/modules/40-navidad.js. Fuera de temporada este
+   archivo no debe cambiar NADA de la página.
+
+   1. TODO va bajo html[data-tiempo="navidad"]. Con la etapa, si hace falta:
+      html[data-navidad-etapa="espera | natividad | epifania | bautismo"].
+
+   2. LOS TOKENS --theme-* se redefinen en html[data-tiempo="navidad"], no en
+      body: los alias (--theme-cover-title-color: var(--theme-text-on-cover) y
+      similares) se resuelven en :root y desde body seguirían verdes.
+
+   3. EXCEPCIÓN: --theme-bg-cover-stop-1 a -4, --theme-bg-cover-radial y
+      --lit-scrim-tint los fija body[data-lit-color] (lit-background.css), más
+      abajo que <html>. Van en
+        html[data-tiempo="navidad"] body[data-lit-color]:not(.novios-mode)
+      --color-accent es la marca y lo usa todo el sitio, también Novios: no
+      cambiarlo entero sin revisar cada consumidor.
+
+   4. LOS ADORNOS llevan una clase nv-* y pointer-events:none; los nodos los
+      crea y los quita js/modules/41-navidad-adornos.js. Ninguna capa fija con
+      z-index 2 o más. Nada encima ni detrás de la letra y los acordes.
+
+   5. MOVIMIENTO solo con opacity y transform. Se apaga con
+      html[data-movimiento="no"] y con prefers-reduced-motion: reduce; los dos.
+
+   6. NADA de transform, filter, perspective, contain ni backdrop-filter en
+      .song-card ni en sus ancestros (.ceremony-body, .ceremony, body): rompen
+      los acordes en pantalla completa, que son position:fixed ahí dentro.
+
+   7. Contraste de texto de 4.5 o más, medido contra el fondo efectivo.
+      display y no visibility, overflow-x: clip, fuentes en rem, cero emojis,
+      sin @layer (el resto del sitio no usa capas y le ganaría).
+
+   Se importa después de pages/dominical.css, para ganarle a igual
+   especificidad, y antes de motion.css.
+   ============================================================================ */
+
+
+/* Los adornos no se imprimen. */
+@media print {
+  [class^="nv-"],
+  [class*=" nv-"] { display: none !important; }
+}

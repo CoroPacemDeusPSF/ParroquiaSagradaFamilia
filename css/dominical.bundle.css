@@ -6,7 +6,7 @@
      @brief      Orquestador CSS del cancionero dominical (importa todos los módulos en orden de cascada)
      @author     Renzo Núñez Berdejo
      @project    Cancionero Dominical
-     @version    v3.6.8
+     @version    v3.6.12
 
    ──────────────────────────────────────────────────────────────────────────── */
 
@@ -61,7 +61,7 @@
 @import url('components/share.css?v=3.6.2');
 @import url('components/search.css?v=3.6.3');
 @import url('components/pdf-import.css?v=3.6.6r6');
-@import url('components/auth-modal.css?v=3.6.7r9');
+@import url('components/auth-modal.css?v=3.6.12');
 
 /* ─── Componentes de contenido del cancionero ─────────────────────────────── */
 @import url('components/index.css?v=3.6.2');
@@ -93,7 +93,7 @@
 /* Selector de modos (v3.6.8) — chip y menú de la barra superior. Va después
    de wedding-mode.css porque consume su paleta rosa (--wm-*) para el estado
    Bodas, y antes de novios-mode.css para que este pueda ocultarlo. */
-@import url('components/mode-switcher.css?v=3.6.8');
+@import url('components/mode-switcher.css?v=3.6.12');
 /* Modo Novios — vista limpia para que los novios revisen el cancionero
    antes de la boda. Activado vía URL (?modo=novios&pin=CPD2026). Importado
    AL FINAL de los componentes para que sus reglas !important tengan máxima
@@ -103,6 +103,11 @@
 
 /* ─── Página específica: overrides finales ────────────────────────────────── */
 @import url('pages/dominical.css?v=3.6.8r8');
+
+/* ─── Tema de Navidad (v3.6.12) ───────────────────────────────────────────
+   Todo bajo html[data-tiempo="navidad"]: fuera de temporada no cambia nada.
+   Después de la página, para ganarle a igual especificidad. */
+@import url('components/navidad.css?v=3.6.12');
 
 /* ─── Movimiento de interacción (v3.6.9r5) ────────────────────────────────
    Al final a propósito: algunas reglas repiten la transición de un botón y
