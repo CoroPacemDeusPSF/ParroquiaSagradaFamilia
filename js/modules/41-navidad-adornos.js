@@ -5,7 +5,7 @@
  *   @file       js/modules/41-navidad-adornos.js
  *   @brief      Adornos y partículas del tema de Navidad: «Noche de Belén»
  *   @project    Cancionero Dominical
- *   @version    v3.6.13
+ *   @version    v3.6.13r17
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -389,7 +389,8 @@
       a.innerHTML = '<i class="nv-ico" aria-hidden="true"><\/i><span>' + '<span class="nv-enlace-mas">Ir a los ' + (cantos ? cantos + ' ' : '') + '<\/span>cantos de Navidad' + '<\/span>';
     }
 
-    /* El riel llega justo hasta el rótulo «Navidad»: ahí se queda la estrella.
+    /* El riel recorre todo el índice, también la sección Navidad. Sin
+       movimiento, la estrella se queda en el rótulo «Navidad» (--nv-destino).
        El módulo 15 puede rehacer la lista; se vuelve a medir cuando cambia. */
     var guia = nodo('div', 'nv-guia', ind);
     guia.innerHTML = '<i class="nv-guia-estrella"><\/i>';
@@ -397,10 +398,11 @@
       var li = document.querySelector('li.index-moment-header[data-section="sec-navidad"]');
       if (!li) { guia.style.display = 'none'; return; }
       var base = ind.getBoundingClientRect().top, ol = document.getElementById('index-list-ol');
-      var r = li.getBoundingClientRect();
+      var r = li.getBoundingClientRect(), o = ol.getBoundingClientRect();
       guia.style.display = '';
-      guia.style.top = Math.round(ol.getBoundingClientRect().top - base) + 'px';
-      guia.style.height = Math.round(r.top + r.height / 2 + 24 - ol.getBoundingClientRect().top) + 'px';
+      guia.style.top = Math.round(o.top - base) + 'px';
+      guia.style.height = Math.round(o.height) + 'px';
+      guia.style.setProperty('--nv-destino', Math.round(r.top + r.height / 2 - o.top) + 'px');
     }
     medir();
     if (window.ResizeObserver) {

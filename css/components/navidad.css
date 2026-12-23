@@ -458,7 +458,7 @@ html[data-tiempo="navidad"] :is(.idx-submoment-link, .ceremony.dominical .index-
 html[data-tiempo="navidad"] .index-list a.idx-submoment-link { font-size: 1.2rem; font-weight: 600; }
 html[data-tiempo="navidad"] .idx-submoment-count { color: var(--nv-plata-2); }
 
-/* La estrella que guía: baja con quien lee y se queda en «Navidad». */
+/* La estrella que guía: baja con quien lee por todo el índice. */
 .nv-guia {
   position: absolute;
   left: -.4rem;
@@ -482,7 +482,7 @@ html[data-tiempo="navidad"] .idx-submoment-count { color: var(--nv-plata-2); }
   height: 2.25rem;
   background: var(--nv-astro) center / contain no-repeat;
 }
-html[data-movimiento="no"] .nv-guia-estrella { position: absolute; top: auto; bottom: 0; left: 0; right: 0; }
+html[data-movimiento="no"] .nv-guia-estrella { position: absolute; top: calc(var(--nv-destino, 100%) - 1.125rem); left: 0; right: 0; }
 
 /* El destino, en el índice. */
 html[data-tiempo="navidad"] .ceremony.dominical .index-moment-header[data-section="sec-navidad"] {
@@ -773,7 +773,7 @@ html[data-movimiento="no"] .nv-apagado .nv-lumbre { opacity: .9; }
   [class*="nv-"],
   [class*="nv-"] * { animation: none !important; transition: none !important; }
   .nv-apagado [class*="nv-"]:not(.nv-brillo) { opacity: 1; }
-  .nv-guia-estrella { position: absolute; top: auto; bottom: 0; left: 0; right: 0; }
+  .nv-guia-estrella { position: absolute; top: calc(var(--nv-destino, 100%) - 1.125rem); left: 0; right: 0; }
 }
 
 
