@@ -7,7 +7,7 @@
  *   @brief      Ordena alfabéticamente los cantos dentro de cada sección
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.2.43
+ *   @version    v3.6.13r15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -23,6 +23,7 @@
      1. Lee data/songs.json
      2. Agrupa los cantos por moment (Entrada, Piedad, Gloria, ...)
      3. Ordena alfabéticamente DENTRO de cada moment
+     3b. Si el canto lleva submoment (Navidad), el grupo es moment + submoment
      4. Preserva el ORDEN ORIGINAL de los moments (importante: el renderer
         usa este orden para los moment-headers)
      5. Reescribe el JSON con la indentación estándar del proyecto
@@ -60,11 +61,12 @@ const momentOrder  = [];
 const songsByMoment = new Map();
 
 for (const song of songs) {
-  if (!songsByMoment.has(song.moment)) {
-    momentOrder.push(song.moment);
-    songsByMoment.set(song.moment, []);
+  const group = song.submoment ? song.moment + ' · ' + song.submoment : song.moment;
+  if (!songsByMoment.has(group)) {
+    momentOrder.push(group);
+    songsByMoment.set(group, []);
   }
-  songsByMoment.get(song.moment).push(song);
+  songsByMoment.get(group).push(song);
 }
 
 // ── Ordenamiento alfabético dentro de cada moment ─────────────────────────────

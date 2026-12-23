@@ -453,6 +453,11 @@ html[data-tiempo="navidad"] .ceremony.dominical .index-moment-header .idx-sectio
 html[data-tiempo="navidad"] .ceremony.dominical .idx-num { color: var(--nv-plata-2); }
 html[data-tiempo="navidad"] :is(.ceremony.dominical .index-list a.yt-play-btn--chords, .song-title-actions .yt-play-btn--chords) { color: var(--nv-oro); }
 
+/* Los momentos de la sección Navidad, en el índice y en la página. */
+html[data-tiempo="navidad"] :is(.idx-submoment-link, .ceremony.dominical .index-list a.idx-submoment-link, .submoment-header) { color: var(--nv-luz); }
+html[data-tiempo="navidad"] .index-list a.idx-submoment-link { font-size: 1.2rem; font-weight: 600; }
+html[data-tiempo="navidad"] .idx-submoment-count { color: var(--nv-plata-2); }
+
 /* La estrella que guía: baja con quien lee y se queda en «Navidad». */
 .nv-guia {
   position: absolute;

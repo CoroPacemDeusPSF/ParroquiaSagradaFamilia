@@ -6,7 +6,7 @@
  *   @brief      Construye el índice dinámicamente desde el DOM (agrupa por sección)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.5.3
+ *   @version    v3.6.13r15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -84,8 +84,30 @@
       frag.appendChild(headerLi);
 
       // ── Entradas de cantos ──
+      var lastSub = '';
       cards.forEach(function(card) {
         globalN++;
+
+        // Subtítulo de los momentos dentro de la sección (Navidad, v3.6.13r15).
+        // Su id lo pone el renderer en el <h3> que abre cada grupo.
+        var labelEl = card.querySelector('.song-moment-label');
+        var sub = (labelEl && labelEl.dataset.submoment) || '';
+        if (sub && sub !== lastSub) {
+          lastSub = sub;
+          var h3 = card.previousElementSibling;
+          while (h3 && !h3.classList.contains('submoment-header')) h3 = h3.previousElementSibling;
+          var subN = cards.filter(function(c) {
+            var l = c.querySelector('.song-moment-label');
+            return l && l.dataset.submoment === sub;
+          }).length;
+          var subLi = document.createElement('li');
+          subLi.className = 'index-submoment-header';
+          subLi.setAttribute('data-section', h3 ? h3.id : '');
+          subLi.innerHTML =
+            '<a class="idx-submoment-link" href="#' + (h3 ? h3.id : sectionId) + '">' + sub + '<\/a>' +
+            '<span class="idx-submoment-count">' + subN + '<\/span>';
+          frag.appendChild(subLi);
+        }
 
         // Actualizar song-number en la card
         var numEl = card.querySelector('.song-number');

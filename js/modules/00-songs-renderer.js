@@ -6,7 +6,7 @@
  *   @brief      Renderiza las 111 cards del cancionero leyendo data/songs.json en runtime
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.11
+ *   @version    v3.6.13r15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -269,7 +269,11 @@
       '      <div class="song-header"><div class="song-header-bar"></div>\n' +
       '        <div class="song-number">00</div>\n' +
       '        <div class="song-header-text">\n' +
-      '          <div class="song-moment-label">' + song.moment + '</div>\n' +
+      /* El momento interior va en un atributo y lo pinta el CSS: el texto de la
+         etiqueta lo leen el índice, el buscador y los SetList. */
+      '          <div class="song-moment-label"' +
+      (song.submoment ? ' data-submoment="' + song.submoment + '"' : '') +
+      '>' + song.moment + '</div>\n' +
       '          <div class="song-title">' + renderTitle(song) + '</div>\n' +
       '        </div>\n' +
       '      </div>\n' +
@@ -401,6 +405,26 @@
     );
   }
 
+  /**
+   * Subtítulo dentro de una sección (v3.6.13r15): hoy solo Navidad, dividida en
+   * los momentos del antiguo cancionero de Navidad (campo opcional
+   * `submoment`). El `moment` del canto sigue siendo «Navidad»: es lo que leen
+   * el índice, el buscador, los SetList y el PDF. El orden de los momentos es
+   * el de songs.json, igual que el de las secciones.
+   */
+  function submomentId(moment, submoment) {
+    const slug = submoment.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return (MOMENT_TO_SECTION_ID[moment] || 'sec-other') + '-' + slug;
+  }
+  function renderSubmomentHeader(moment, submoment) {
+    return (
+      '    <h3 class="submoment-header" id="' + submomentId(moment, submoment) + '">' +
+      '<span class="submoment-label">' + submoment + '</span>' +
+      '</h3>\n'
+    );
+  }
+
   /** Inyecta todas las cards renderizadas en el contenedor placeholder. */
   function renderAll(songs) {
     const container = document.getElementById(CONTAINER_ID);
@@ -411,17 +435,23 @@
     // Recorrer cantos en orden: insertar moment-header cuando cambia el moment
     const parts = [];
     let lastMoment = null;
+    let lastSub = null;
     songs.forEach(function (song) {
       if (song.moment !== lastMoment) {
         parts.push(renderMomentHeader(song.moment));
         lastMoment = song.moment;
+        lastSub = null;
+      }
+      if (song.submoment && song.submoment !== lastSub) {
+        parts.push(renderSubmomentHeader(song.moment, song.submoment));
+        lastSub = song.submoment;
       }
       parts.push(renderSong(song));
     });
     container.innerHTML = parts.join('\n');
 
     const sectionCount = parts.filter(function (p) {
-      return p.indexOf('moment-header') >= 0;
+      return p.indexOf('class="moment-header"') >= 0;
     }).length;
     console.log('[Renderer] ' + songs.length + ' cantos renderizados desde JSON' +
                 ' (' + sectionCount + ' secciones)');

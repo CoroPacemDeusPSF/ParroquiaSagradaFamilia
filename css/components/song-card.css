@@ -77,6 +77,36 @@
   white-space: nowrap;
 }
 
+/* ── Momentos dentro de una sección (Navidad, v3.6.13r15) ── */
+.submoment-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 2.6rem 0 0.4rem;
+  position: relative;
+  z-index: 2;
+  scroll-margin-top: 80px;
+  color: var(--theme-moment-color);
+}
+.submoment-header::before,
+.submoment-header::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.submoment-label {
+  font-family: var(--font-elegant);
+  font-size: 1.55rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+/* «Navidad · Ofertorio» en la cabecera de la ficha. */
+.song-moment-label[data-submoment]::after { content: ' · ' attr(data-submoment); }
+
 /* ── Adaptación móvil del label de momento litúrgico ──
    En móvil (≤ 480px) algunos labels largos como
    "ADORACIÓN/REFLEXIÓN — ACCIÓN DE GRACIAS" con letter-spacing 0.35em
