@@ -107,7 +107,7 @@
 /* ─── Tema de Navidad (v3.6.12) ───────────────────────────────────────────
    Todo bajo html[data-tiempo="navidad"]: fuera de temporada no cambia nada.
    Después de la página, para ganarle a igual especificidad. */
-@import url('components/navidad.css?v=3.6.12');
+@import url('components/navidad.css?v=3.6.13');
 
 /* ─── Movimiento de interacción (v3.6.9r5) ────────────────────────────────
    Al final a propósito: algunas reglas repiten la transición de un botón y

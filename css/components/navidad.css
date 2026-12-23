@@ -5,7 +5,7 @@
  *   @file       css/components/navidad.css
  *   @brief      Tema de Navidad del cancionero: «Noche de Belén»
  *   @project    Cancionero Dominical
- *   @version    v3.6.12
+ *   @version    v3.6.13
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -30,8 +30,8 @@
         va en absoluto sobre un hueco ya reservado aquí (--nv-alto-*). Así la
         página no salta cuando aparecen.
      4. Movimiento solo con opacity y transform, y solo bajo las clases que
-        pone el JavaScript (nv-entrando, nv-encendiendo). Sin ellas, lo que se
-        ve es el estado final.
+        pone el JavaScript (nv-entrando, nv-encendiendo; nv-viva y nv-off, del
+        módulo 42). Sin ellas, lo que se ve es el estado final.
      5. Nada de transform, filter, contain ni backdrop-filter en .song-card ni
         en sus ancestros: rompen los acordes en pantalla completa.
      6. El contraste está medido contra el fondo efectivo; la cifra va al lado.
@@ -201,9 +201,13 @@ html[data-tiempo="navidad"] body::after {
   z-index: -1;
   pointer-events: none;
   background: var(--nv-estrellas) 50% 0 / 600px 600px;
+  opacity: .62;                   /* el resto lo ponen las que titilan (módulo 09) */
   -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 29rem), rgba(0, 0, 0, .25) calc(50% - 23rem) calc(50% + 23rem), #000 calc(50% + 29rem));
   mask-image: linear-gradient(90deg, #000 calc(50% - 29rem), rgba(0, 0, 0, .25) calc(50% - 23rem) calc(50% + 23rem), #000 calc(50% + 29rem));
 }
+
+/* Las que titilan, un poco más presentes que las luciérnagas de siempre (.6). */
+html[data-tiempo="navidad"] #pd-dominical-canvas { opacity: .85; }
 
 /* El índice por encima del lienzo de partículas: las estrellas pasan por
    detrás de los nombres, no sobre ellos. */
@@ -269,7 +273,37 @@ html[data-tiempo="navidad"] .ceremony.dominical .ceremony-cover > .nv-astro {
   margin-left: -2.5rem;
   pointer-events: none;
 }
-.nv-estrella { display: block; width: 100%; height: 100%; overflow: visible; }
+.nv-estrella { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* La luz que late en la estrella (v3.6.13). Dos capas centradas en su corazón,
+   que está al 33,8 % del alto del dibujo: el aura, por detrás, y los rayos, por
+   delante. Son elementos sueltos y no partes del SVG para que el navegador los
+   anime sin repintar nada. --nv-brillo es el ancho de la estrella. */
+.nv-astro { --nv-brillo: 5rem; }
+.nv-brillo {
+  position: absolute;
+  left: 50%;
+  top: 33.8%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.nv-aura {
+  width: calc(var(--nv-brillo) * 2.5);
+  height: calc(var(--nv-brillo) * 2.5);
+  margin: calc(var(--nv-brillo) * -1.25) 0 0 calc(var(--nv-brillo) * -1.25);
+  background: radial-gradient(closest-side, rgba(255, 246, 220, .95), rgba(255, 226, 160, .5) 24%, rgba(241, 200, 120, .17) 52%, transparent);
+  opacity: .34;
+}
+.nv-rayos {
+  width: calc(var(--nv-brillo) * 2.1);
+  height: calc(var(--nv-brillo) * 2.1);
+  margin: calc(var(--nv-brillo) * -1.05) 0 0 calc(var(--nv-brillo) * -1.05);
+  background:
+    radial-gradient(circle, #FFFFFF 0, rgba(255, 250, 232, .85) 3.5%, rgba(255, 240, 200, .3) 9%, transparent 17%),
+    radial-gradient(ellipse 50% 1.1% at 50% 50%, rgba(255, 252, 240, .95), rgba(255, 236, 190, .35) 55%, transparent),
+    radial-gradient(ellipse 1.1% 50% at 50% 50%, rgba(255, 252, 240, .95), rgba(255, 236, 190, .35) 55%, transparent);
+  opacity: 0;
+}
 
 /* La casa de la parroquia, quieta: la estrella se detuvo encima. */
 html[data-tiempo="navidad"] .ceremony.dominical .ceremony-icon {
@@ -318,6 +352,13 @@ html[data-tiempo="navidad"] :is(.lit-card .lit-loading, .lit-card .lit-error) { 
   bottom: 0;
   height: max(5.4rem, 8.1vw);
 }
+/* Las luces de la imagen: justo encima de ella y debajo del velo (módulo 42). */
+.nv-luces { position: absolute; }
+/* Una ventana se enciende o se apaga en lo que tarda una lámpara. En tres
+   pasos y no en un fundido: cada paso repinta el dibujo, y en algo tan
+   pequeño el ojo no distingue uno de otro. */
+.nv-v { transition: opacity .3s steps(3, end); }
+.nv-v.nv-off { opacity: 0; }
 .nv-horizonte .nv-lejos { fill: #121E44; }     /* más oscuros que en Belén: aquí manda la obra */
 .nv-cerros { display: block; width: 100%; height: 100%; }
 .nv-horizonte,
@@ -533,6 +574,22 @@ html[data-tiempo="navidad"] #sec-navidad::after { display: none; }
   -webkit-mask-image: linear-gradient(180deg, #000 90%, transparent 99.5%);
   mask-image: linear-gradient(180deg, #000 90%, transparent 99.5%);
 }
+/* La luz de la estrella del pesebre, con la misma cuenta que el dibujo
+   (preserveAspectRatio xMidYMax slice): --nv-u es lo que mide una unidad. La
+   estrella ocupa 108 y su corazón está a 344 del suelo. */
+.nv-lucero-luz {
+  --nv-alto: calc(var(--nv-alto-belen) + 6.2rem);
+  --nv-u: max(100vw / 1600, var(--nv-alto) / 505);
+  --nv-brillo: calc(var(--nv-u) * 108);
+  position: absolute;
+  top: calc(var(--nv-alto) - 5rem - var(--nv-u) * 344);
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.nv-lucero-luz .nv-brillo { top: 0; }
+.nv-apagado .nv-lucero-luz { opacity: 0; }
 html[data-tiempo="navidad"] .ceremony.dominical #sec-navidad .moment-label {
   position: relative;
   display: block;
@@ -558,6 +615,7 @@ html[data-tiempo="navidad"] .ceremony.dominical #sec-navidad .moment-label {
 /* Acordes en pantalla completa: sin la función nativa del navegador se quedan
    en el nivel de su ficha, y el panorama, que va después, los taparía. */
 body:has(.chords-block.fullscreen) .nv-belen,
+body:has(.chords-block.fullscreen) .nv-lucero-luz,
 body:has(.chords-block.fullscreen) .nv-pie { display: none; }
 
 /* Quién está en el pesebre depende del día. */
@@ -570,10 +628,11 @@ html[data-navidad-etapa="epifania"] .nv-reyes { display: inline; }
 /* ── 8. Etapas ─────────────────────────────────────────────────────────────── */
 
 /* Adviento: la estrella está, pero su luz todavía es promesa. */
-html[data-navidad-etapa="espera"] .nv-resplandor { opacity: .74; }
+.nv-resplandor { opacity: calc(var(--nv-res, 1) * .86); }
+html[data-navidad-etapa="espera"] .nv-resplandor { --nv-res: .74; }
 html[data-navidad-etapa="espera"] .nv-halo { opacity: .7; }
 /* Epifanía: la noche más estrellada. */
-html[data-navidad-etapa="epifania"] .nv-resplandor { opacity: 1; }
+html[data-navidad-etapa="epifania"] .nv-resplandor { --nv-res: 1; }
 /* Bautismo: amanece. El azul se aclara y el horizonte se dora. */
 html[data-tiempo="navidad"][data-navidad-etapa="bautismo"] body::before {
   background:
@@ -646,6 +705,31 @@ html[data-tiempo="navidad"] .ai-send:hover { background: #2A4080; color: #FFE9B8
 @keyframes nv-aparece { from { opacity: 0; } }
 @keyframes nv-baja { from { opacity: 0; transform: translateY(-1.1rem); } }
 
+/* El pulso de la estrella: 5,2 s, lo que dura una respiración tranquila. Todo
+   arranca y termina en el estado de reposo, así que empezar o parar no salta.
+   Va antes que la entrada: mientras dura, manda ella. */
+@keyframes nv-late-aura {
+  50% { opacity: 1; transform: scale(1.16); }
+}
+@keyframes nv-late-rayos {
+  0%, 18% { opacity: 0; transform: scale(.55) rotate(-4deg); }
+  52% { opacity: .95; transform: scale(1.05) rotate(0deg); }
+  86%, 100% { opacity: 0; transform: scale(.7) rotate(4deg); }
+}
+@keyframes nv-late-luz {
+  50% { opacity: var(--nv-res, 1); }
+}
+.nv-viva .nv-aura { animation: nv-late-aura 5.2s ease-in-out infinite; }
+.nv-viva .nv-rayos { animation: nv-late-rayos 5.2s ease-in-out infinite; }
+/* El resplandor grande la acompaña, solo en pantalla ancha: en el celular
+   ocupa media pantalla y mezclarlo en cada fotograma cuesta más que lo que luce. */
+@media (min-width: 601px) {
+  .nv-viva .nv-resplandor { animation: nv-late-luz 5.2s ease-in-out infinite; }
+  /* En la primera visita la entrada también lo mueve: van las dos juntas, para
+     que el latido empiece a la vez que el de la estrella. */
+  .nv-entrando .nv-viva .nv-resplandor { animation: nv-late-luz 5.2s ease-in-out infinite, nv-aparece 1.5s .7s ease-out backwards; }
+}
+
 /* La entrada, una vez por sesión y 2,4 s en total: baja la estrella, se
    enciende, y con su luz aparecen el resplandor y las ventanas. No oscurece
    la obra: los adornos llegan después del primer pintado y la persona ya la
@@ -667,6 +751,7 @@ html[data-tiempo="navidad"] .ai-send:hover { background: #2A4080; color: #FFE9B8
 .nv-apagado .nv-suelo,
 .nv-apagado .nv-ventanas { opacity: 0; }
 .nv-encendiendo .nv-belen .nv-e-luz { animation: nv-aparece .7s ease-out backwards; }
+.nv-encendiendo .nv-lucero-luz { animation: nv-aparece .9s .2s ease-out backwards; }
 .nv-encendiendo .nv-halo { animation: nv-aparece 1.1s .1s ease-out backwards; }
 .nv-encendiendo .nv-haz { animation: nv-aparece .9s .4s ease-out backwards; }
 .nv-encendiendo .nv-lumbre,
@@ -677,12 +762,12 @@ html[data-tiempo="navidad"] .ai-send:hover { background: #2A4080; color: #FFE9B8
 /* Sin movimiento: todo encendido y en su sitio. */
 html[data-movimiento="no"] [class*="nv-"],
 html[data-movimiento="no"] [class*="nv-"] * { animation: none !important; transition: none !important; }
-html[data-movimiento="no"] .nv-apagado [class*="nv-"]:not(.nv-lumbre) { opacity: 1; }
+html[data-movimiento="no"] .nv-apagado [class*="nv-"]:not(.nv-lumbre, .nv-brillo) { opacity: 1; }
 html[data-movimiento="no"] .nv-apagado .nv-lumbre { opacity: .9; }
 @media (prefers-reduced-motion: reduce) {
   [class*="nv-"],
   [class*="nv-"] * { animation: none !important; transition: none !important; }
-  .nv-apagado [class*="nv-"] { opacity: 1; }
+  .nv-apagado [class*="nv-"]:not(.nv-brillo) { opacity: 1; }
   .nv-guia-estrella { position: absolute; top: auto; bottom: 0; left: 0; right: 0; }
 }
 
@@ -696,7 +781,7 @@ html[data-movimiento="no"] .nv-apagado .nv-lumbre { opacity: .9; }
     --theme-cover-title-scale: 1.32;
   }
   html[data-tiempo="navidad"] .ceremony.dominical .ceremony-cover { padding: calc(var(--nv-alto-astro) + 1.3rem) 1rem 3.9rem; }
-  html[data-tiempo="navidad"] .ceremony.dominical .ceremony-cover > .nv-astro { top: .9rem; width: 3.75rem; margin-left: -1.875rem; }
+  html[data-tiempo="navidad"] .ceremony.dominical .ceremony-cover > .nv-astro { --nv-brillo: 3.75rem; top: .9rem; width: 3.75rem; margin-left: -1.875rem; }
   html[data-tiempo="navidad"] .ceremony.dominical .ceremony-icon { margin-bottom: .6rem; }
   html[data-tiempo="navidad"] .ceremony-icon svg { width: 2.7rem; height: 2.7rem; }
   html[data-tiempo="navidad"] .ceremony.dominical .ceremony-eyebrow { line-height: 1.45; }
@@ -720,7 +805,7 @@ html[data-movimiento="no"] .nv-apagado .nv-lumbre { opacity: .9; }
   .nv-enlace { order: 1; margin-top: .6rem; padding: .4rem 1.1rem .4rem .9rem; font-size: .7rem; letter-spacing: .1em; }
   .nv-guia { left: .15rem; }
   /* Aquí todo el ancho es columna de lectura. */
-  html[data-tiempo="navidad"] body::after { opacity: .5; -webkit-mask-image: none; mask-image: none; }
+  html[data-tiempo="navidad"] body::after { opacity: .34; -webkit-mask-image: none; mask-image: none; }
   html[data-tiempo="navidad"] .ceremony.dominical #sec-navidad .moment-label { letter-spacing: .26em; margin-right: -.26em; }
   html[data-tiempo="navidad"] #sec-navidad ~ .song-card .song-header { padding-bottom: 1.4rem; }
   html[data-tiempo="navidad"] #sec-navidad ~ .song-card .song-header::before { top: -.7rem; right: -.2rem; width: 3.6rem; height: 5.4rem; }

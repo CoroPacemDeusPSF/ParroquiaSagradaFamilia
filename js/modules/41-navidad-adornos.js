@@ -5,7 +5,7 @@
  *   @file       js/modules/41-navidad-adornos.js
  *   @brief      Adornos y partículas del tema de Navidad: «Noche de Belén»
  *   @project    Cancionero Dominical
- *   @version    v3.6.12
+ *   @version    v3.6.13
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -38,6 +38,10 @@
                       y la del acceso directo caen sobre él
      .nv-lema         subtítulo bajo el rótulo de la sección (texto real)
      .nv-pie          los cerros otra vez, cerrando la página
+     .nv-brillo       la luz que late en la estrella: detrás (aura) y delante
+                      (rayos). Dos veces: en la portada y sobre el pesebre
+     .nv-v            una ventana con vida propia: la enciende y la apaga el
+                      módulo 42. Sin él, o sin movimiento, está encendida
 
    REGLAS QUE HAY QUE MANTENER
      - Todo nodo se crea con nodo(), que lo apunta para desmontar().
@@ -169,10 +173,24 @@
   var LEJOS = cresta([[0, 150], [150, 96], [330, 170], [520, 206], [660, 262], [800, 282], [930, 254], [1090, 178], [1260, 128], [1420, 176], [1600, 110]]);
   var CERCA = cresta([[0, 214], [110, 236], [300, 176], [470, 232], [600, 292], [710, 338], [800, 346], [890, 338], [1000, 288], [1150, 218], [1310, 168], [1480, 226], [1600, 206]]);
 
+  /* Parte de las ventanas tiene vida propia (.nv-v, módulo 42). Van sueltas
+     sobre un vano oscuro: al apagarse queda la ventana, no la pared lisa. Cada
+     una lleva su resplandor sobre la pared: sin él, encender o apagar 2 px no
+     se notaba. Las elige otra serie, para que el paisaje no cambie. */
+  var suerte = serie(1212);
+  var TONOS = ['#F1C878', '#FFE9B8'];
+  function viva(id, d, tono, x, y, r) {
+    return '<g class="nv-v"><circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="' + r + '" fill="url(#' + id + 'w)"/>' +
+      '<path d="' + d + '" fill="' + tono + '"/><\/g>';
+  }
+
   /* Casas en hileras que bajan por la ladera, como en los cerros de Lima: cada
      hilera tapa el pie de la de arriba. */
-  function casas(azar, conPesebre) {
-    var muros = ['', '', ''], techos = '', ventanas = ['', ''];
+  function casas(azar, conPesebre, id) {
+    /* En los perfiles de la portada y del pie, ventanas algo mayores y casi
+       todas vivas: ahí las casas son pocas y se ven de lejos. */
+    var ancho = conPesebre ? 2.5 : 3.1, alto = conPesebre ? 3.2 : 4, parte = conPesebre ? 0.42 : 0.74, brillo = conPesebre ? 7 : 10;
+    var muros = ['', '', ''], techos = '', ventanas = ['', ''], vanos = '', vivas = '';
     for (var fila = 0; fila < 15; fila++) {
       var x = -10 + azar() * 14;
       while (x < 1600) {
@@ -189,7 +207,9 @@
           var n = azar() < 0.46 ? 1 : (azar() < 0.24 ? 2 : 0);
           for (var i = 0; i < n; i++) {
             var vx = x + 2.5 + azar() * (an - 8) + i * 4.4, vy = y - al + 3.4 + azar() * 2;
-            ventanas[azar() < 0.6 ? 0 : 1] += 'M' + f1(vx) + ' ' + f1(vy) + 'h2.5v3.2h-2.5Z';
+            var tinte = azar() < 0.6 ? 0 : 1, d = 'M' + f1(vx) + ' ' + f1(vy) + 'h' + ancho + 'v' + alto + 'h' + -ancho + 'Z';
+            if (suerte() < parte) { vanos += d; vivas += viva(id, d, TONOS[tinte], vx + ancho / 2, vy + alto / 2, brillo); }
+            else ventanas[tinte] += d;
           }
         }
         x += an + (azar() < 0.16 ? 5 + azar() * 12 : 0.6);
@@ -197,17 +217,22 @@
     }
     return '<path d="' + muros[0] + '" fill="#182650"/><path d="' + muros[1] + '" fill="#1D2E5E"/><path d="' + muros[2] + '" fill="#13204A"/>' +
       '<path d="' + techos + '" stroke="#3A5190" stroke-width=".8" opacity=".7"/>' +
-      '<g class="nv-ventanas"><path d="' + ventanas[0] + '" fill="#F1C878"/><path d="' + ventanas[1] + '" fill="#FFE9B8"/><\/g>';
+      '<path d="' + vanos + '" fill="#0B1433"/>' +
+      '<g class="nv-ventanas"><path d="' + ventanas[0] + '" fill="' + TONOS[0] + '"/><path d="' + ventanas[1] + '" fill="' + TONOS[1] + '"/>' + vivas + '<\/g>';
   }
 
   /* Puntos de luz de los cerros del fondo. */
-  function lejanas(azar) {
-    var d = '';
+  function lejanas(azar, id) {
+    var d = '', vivas = '';
     for (var i = 0; i < 210; i++) {
       var x = azar() * 1600, base = LEJOS(x), y = base + 14 + Math.pow(azar(), 0.7) * 90;
-      if (y < CERCA(x) - 3) d += punto(x, y, azar() < 0.25 ? 1.1 : 0.75);
+      if (y < CERCA(x) - 3) {
+        var p = punto(x, y, azar() < 0.25 ? 1.1 : 0.75);
+        if (suerte() < 0.3) vivas += viva(id, p, '#E9BE74', x, y, 4);
+        else d += p;
+      }
     }
-    return '<path class="nv-ventanas" d="' + d + '" fill="#E9BE74" opacity=".75"/>';
+    return '<g opacity=".75"><g class="nv-ventanas"><path d="' + d + '" fill="#E9BE74"/>' + vivas + '<\/g><\/g>';
   }
 
   /* El pesebre repite la silueta del icono de la parroquia: casa a dos aguas
@@ -252,11 +277,13 @@
      en línea recta. */
   function belen(id, conPesebre, corte, escala) {
     var azar = serie(20261224);
+    suerte = serie(1212);
     talla = escala;
     return '<svg class="nv-cerros" viewBox="0 ' + (420 - corte) + ' 1600 ' + corte + '" preserveAspectRatio="xMidYMax slice" focusable="false">' +
       '<defs>' +
         '<linearGradient id="' + id + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22366E"/><stop offset="1" stop-color="#16244E"/><\/linearGradient>' +
         '<linearGradient id="' + id + 'c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16244D"/><stop offset="1" stop-color="#0C1530"/><\/linearGradient>' +
+        '<radialGradient id="' + id + 'w"><stop offset="0" stop-color="#FFD98C" stop-opacity=".62"/><stop offset=".45" stop-color="#F1C070" stop-opacity=".2"/><stop offset="1" stop-color="#F1C070" stop-opacity="0"/><\/radialGradient>' +
         (conPesebre ?
         '<radialGradient id="' + id + 'l" cx=".5" cy=".82" r=".8"><stop offset="0" stop-color="#FFF0C4"/><stop offset=".5" stop-color="#F2BC63"/><stop offset="1" stop-color="#A56A28"/><\/radialGradient>' +
         '<radialGradient id="' + id + 'h"><stop offset="0" stop-color="#F1C878" stop-opacity=".55"/><stop offset="1" stop-color="#F1C878" stop-opacity="0"/><\/radialGradient>' +
@@ -266,8 +293,8 @@
         '<filter id="' + id + 'd" x="-.2" width="1.4"><feGaussianBlur stdDeviation="10"/><\/filter>' : '') +
       '<\/defs>' +
       (conPesebre ? '<ellipse class="nv-halo" cx="800" cy="96" rx="310" ry="205" fill="url(#' + id + 'r)"/>' : '') +
-      '<path class="nv-lejos" d="' + ladera(LEJOS, azar, 9) + '" fill="url(#' + id + 'f)"/>' + lejanas(azar) +
-      '<path d="' + ladera(CERCA, azar, 6) + '" fill="url(#' + id + 'c)"/>' + casas(azar, conPesebre) +
+      '<path class="nv-lejos" d="' + ladera(LEJOS, azar, 9) + '" fill="url(#' + id + 'f)"/>' + lejanas(azar, id) +
+      '<path d="' + ladera(CERCA, azar, 6) + '" fill="url(#' + id + 'c)"/>' + casas(azar, conPesebre, id) +
       (conPesebre ?
         '<path class="nv-haz" d="M797 110L738 372H862L803 110Z" fill="url(#' + id + 'z)" filter="url(#' + id + 'd)"/>' + pesebre(id) + reyes() +
         '<svg class="nv-lucero" x="746" y="22" width="108" height="222" viewBox="-50 -50 100 148" preserveAspectRatio="xMidYMin meet" overflow="visible">' +
@@ -326,7 +353,7 @@
     capa.innerHTML = '<div class="nv-velo"><\/div><div class="nv-resplandor"><\/div>' +
       '<div class="nv-horizonte">' + belen('nvp', false, 130, 0.38) + '<\/div>';
     var astro = nodo('div', 'nv-astro', p, capa.nextSibling);
-    astro.innerHTML = estrella('nva');
+    astro.innerHTML = '<i class="nv-brillo nv-aura"><\/i>' + estrella('nva') + '<i class="nv-brillo nv-rayos"><\/i>';
 
     /* La entrada, una vez por sesión: solo suma luz, porque este módulo llega
        con la portada ya pintada y oscurecerla sería un apagón. La clase va en <html> para que la quite
@@ -391,6 +418,9 @@
     if (!sec) return;
     var escena = nodo('div', 'nv-belen', sec, sec.firstChild);
     escena.innerHTML = belen('nvb', true, 505, 1);
+    /* Su luz va fuera de la escena: dentro, la máscara de .nv-belen tendría que
+       recomponerse entera en cada fotograma. */
+    nodo('div', 'nv-lucero-luz', sec, escena.nextSibling).innerHTML = '<i class="nv-brillo nv-aura"><\/i><i class="nv-brillo nv-rayos"><\/i>';
     visible('p', 'nv-lema', sec, 'Villancicos y cantos para la Misa');
 
     /* Belén se enciende al llegar, una vez. Sin observador, o con el
@@ -416,12 +446,45 @@
     if (p) nodo('div', 'nv-pie', p).innerHTML = belen('nvf', false, 190, 0.56);
   }
 
+  /* ── Luces vivas (módulo 42) ───────────────────────────────────────────────
+     Encienden y apagan ventanas, hacen titilar las estrellas de la imagen y
+     dan el pulso a la estrella. Se descargan solo si puede haber movimiento; si
+     el visitante lo activa más tarde, entonces. */
+  var guion = document.currentScript ? document.currentScript.src : '../js/modules/41-navidad-adornos.js?v=3.6.13';
+  var pedidas = false;
+
+  function luces() {
+    if (!montado) return;
+    if (window.PDLucesVivas) { window.PDLucesVivas.montar(); return; }
+    if (pedidas || quieto()) return;
+    pedidas = true;
+    var s = document.createElement('script');
+    s.src = guion.replace('41-navidad-adornos.js', '42-luces-vivas.js');
+    s.async = true;
+    s.onload = luces;
+    s.onerror = function () { pedidas = false; s.parentNode.removeChild(s); };
+    document.head.appendChild(s);
+  }
+
+  function vigilarMovimiento() {
+    /* El ajuste del sistema no toca data-movimiento: se escucha aparte. */
+    var mq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mq && mq.addEventListener) {
+      mq.addEventListener('change', luces);
+      limpiezas.push(function () { mq.removeEventListener('change', luces); });
+    }
+    if (!window.MutationObserver) return;
+    var mo = new MutationObserver(luces);
+    mo.observe(html, { attributes: true, attributeFilter: ['data-movimiento'] });
+    limpiezas.push(function () { mo.disconnect(); });
+  }
+
   window.PDNavidadAdornos = {
     montar: function (estado) {
       estado = estado || { etapa: 'natividad', forzado: null };
       if (!montado) {
         montado = true;
-        var piezas = [portada, indice, seccion, pie];
+        var piezas = [portada, indice, seccion, pie, vigilarMovimiento, luces];
         for (var i = 0; i < piezas.length; i++) {
           /* Una pieza que falle no se lleva por delante a las demás. */
           try { piezas[i](); } catch (e) { console.error('[Navidad] Adorno ' + i + ':', e); }
@@ -431,6 +494,7 @@
     },
     desmontar: function () {
       var i;
+      if (window.PDLucesVivas) window.PDLucesVivas.desmontar();
       for (i = 0; i < limpiezas.length; i++) limpiezas[i]();
       for (i = nodos.length - 1; i >= 0; i--) {
         if (nodos[i].parentNode) nodos[i].parentNode.removeChild(nodos[i]);
@@ -442,25 +506,29 @@
     }
   };
 
-  /* ── Partículas: polvo de estrellas ────────────────────────────────────────
-     Casi todo quieto; unas pocas motas descienden a 2-4 px por segundo, menos
-     que las luciérnagas de siempre. El titileo es mínimo y muy lento. */
+  /* ── Partículas: el cielo de la página ─────────────────────────────────────
+     El cielo que acompaña todo el cancionero. La mayoría de sus estrellas
+     titilan, pero sin prisa (4 a 9 s, sin compás) y en pequeño: es fondo de
+     lectura. En la columna del texto bajan a un tercio. Los destellos de cuatro
+     puntas son pocos. Unas motas siguen bajando a 2-4 px por segundo. */
   var CIELO = {
-    cantidad: { movil: 24, tablet: 36, escritorio: 60 },
+    cantidad: { movil: 58, tablet: 90, escritorio: 150 },
+    columna: { ancho: 740, borde: 110, alfa: 0.32, estrecha: 0.6 },
     colores: [
       { peso: 0.5, de: '#C9D3E6', a: '#F7EFDC' },   // plata a marfil
       { peso: 0.35, de: '#F1D08A', a: '#FBE9BC' },  // oro claro
       { peso: 0.15, de: '#8FA6D6' }                 // azul de estrella fría
     ],
-    tam: [0.5, 1.25],
+    tam: [0.5, 1.2],
     orbes: { proporcion: 0 },
     velocidad: 0,
-    alfa: [0.35, 0.95],
-    titileo: { min: 0.65, max: 1, ciclo: 11 },
+    alfa: [0.35, 0.85],
+    titileo: { min: 0.65, max: 1, ciclo: [7, 12] },
     forma: [
-      { forma: 'punto', peso: 0.75 },
-      { forma: 'punto', peso: 0.25, tam: [0.5, 1], velocidad: [2, 4], deriva: { lineal: [-1, 1], onda: 1.5, paso: 0.02 } },
-      { forma: 'destello', tam: [3, 5.5], alfa: [0.5, 0.85], cantidad: { movil: 2, tablet: 4, escritorio: 7 } }
+      { forma: 'punto', peso: 0.22 },
+      { forma: 'punto', peso: 0.64, tam: [0.8, 1.85], alfa: [0.65, 1], titileo: { min: 0.05, max: 1, ciclo: [4, 9], irregular: true } },
+      { forma: 'punto', peso: 0.14, tam: [0.5, 1], velocidad: [2, 4], deriva: { lineal: [-1, 1], onda: 1.5, paso: 0.02 } },
+      { forma: 'destello', tam: [3, 5.5], alfa: [0.5, 0.85], titileo: { min: 0, max: 1, ciclo: [5, 10], irregular: true }, cantidad: { movil: 3, tablet: 7, escritorio: 14 } }
     ]
   };
 

@@ -7,7 +7,7 @@
  *               avisa a las partículas y a los adornos. Conecta el grupo
  *               «Ambiente» del menú de modos
  *   @project    Cancionero Dominical
- *   @version    v3.6.12
+ *   @version    v3.6.13
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -22,7 +22,8 @@
                            (LITURGICAL_DATA, módulo 21) y reacciona a lo que
                            cambie después. Tiene la última palabra.
      41-navidad-adornos    los adornos y el preset de partículas. Se descarga
-                           solo si el tema llega a activarse.
+                           solo si el tema llega a activarse. Él descarga a su
+                           vez el 42 (luces vivas) si puede haber movimiento.
      css/components/navidad.css   el aspecto, todo bajo html[data-tiempo].
 
    ATRIBUTOS EN <html>
@@ -135,7 +136,7 @@
 
   var html = document.documentElement;
   var body = document.body;
-  var guion = document.currentScript ? document.currentScript.src : '../js/modules/40-navidad.js?v=3.6.12';
+  var guion = document.currentScript ? document.currentScript.src : '../js/modules/40-navidad.js?v=3.6.13';
   var URL_ADORNOS = guion.replace('40-navidad.js', '41-navidad-adornos.js');
 
   var delHead = html.getAttribute('data-tiempo') === 'navidad';

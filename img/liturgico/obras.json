@@ -166,7 +166,11 @@
   "obra": "El Nacimiento (imagen propia del coro)",
   "autor": "Coro Pacem Deus",
   "museo": "",
-  "porque": "Elegida por Renzo el 21-dic-2026 en lugar del La Tour (Natividad: el Nino en el pesebre con Maria, Jose y los pastores). Se muestra en la portada hasta el 25-dic inclusive. Antes: Georges de La Tour Adoration of the Shepherds."
+  "porque": "Elegida por Renzo el 21-dic-2026 en lugar del La Tour (Natividad: el Nino en el pesebre con Maria, Jose y los pastores). Se muestra en la portada hasta el 25-dic inclusive. Antes: Georges de La Tour Adoration of the Shepherds.",
+  "luces": {
+   "cielo": [[1146, 0], [1880, 0], [1880, 200], [1660, 200], [1540, 190], [1400, 188], [1320, 200], [1220, 190], [1112, 212], [1112, 130], [1146, 115]],
+   "pueblo": [[1112, 212], [1270, 200], [1400, 192], [1530, 192], [1540, 228], [1538, 285], [1516, 306], [1486, 284], [1440, 250], [1408, 243], [1360, 249], [1318, 266], [1290, 282], [1276, 330], [1112, 330]]
+  }
  },
  "2026-12-27": {
   "buscar": "Rembrandt Simeon's Song of Praise",
@@ -183,7 +187,13 @@
   "obra": "La adoración de los Magos (imagen propia del coro)",
   "autor": "Coro Pacem Deus",
   "museo": "",
-  "porque": "Mt 2,1-12 — los Magos adoran al Nino y le ofrecen oro, incienso y mirra. Imagen de Renzo, del 22-dic-2026, al corregir el 3-ene-2027 a Epifania del Senor. Antes: Geertgen tot Sint Jans, La Natividad de noche (para Jn 1,1-18)."
+  "porque": "Mt 2,1-12 — los Magos adoran al Nino y le ofrecen oro, incienso y mirra. Imagen de Renzo, del 22-dic-2026, al corregir el 3-ene-2027 a Epifania del Senor. Antes: Geertgen tot Sint Jans, La Natividad de noche (para Jn 1,1-18).",
+  "luces": {
+   "cielo": [[1540, 39], [1783, 16], [1783, 150], [1690, 150], [1660, 192], [1580, 185], [1540, 195]],
+   "pueblo": [[1592, 196], [1680, 200], [1680, 226], [1592, 226]],
+   "llamas": [[652, 158, 158, 140]],
+   "umbral": 13
+  }
  },
  "2027-01-10": {
   "buscar": "Piero della Francesca Baptism of Christ",

@@ -3,7 +3,7 @@
 Monta obra real de dominio publico como fondo liturgico.
 
   @file     scripts/montar-obra.py
-  @version  v3.6.11r1
+  @version  v3.6.13
 
 ── POR QUE SE MONTA Y NO SE RECORTA ──────────────────────────────────────
 
@@ -226,6 +226,12 @@ def _veladura(im):
 
 
 def monta(obra, variante, foco_x=0.5):
+    """El fondo terminado: la obra compuesta y el velo que pida su texto."""
+    im = compone(obra, variante, foco_x)
+    return pon_velo(im, variante, velo_necesario(im, variante))
+
+
+def compone(obra, variante, foco_x=0.5):
     """La obra fundida en la portada como atmosfera, no como protagonista.
 
     ── LO QUE SE INTENTO ANTES Y POR QUE SE DESCARTO ─────────────────────
@@ -318,11 +324,11 @@ def monta(obra, variante, foco_x=0.5):
     ImageDraw.Draw(m).ellipse(
         [-int(W * 0.16), -int(H * 0.26), int(W * 1.16), int(H * 1.26)], fill=255)
     m = m.filter(ImageFilter.GaussianBlur(min(W, H) // 7))
-    im = Image.composite(im, Image.new("RGB", (W, H), FONDO), m)
-
-    # Y por ultimo el mismo mecanismo de siempre: si aun queda demasiada luz
-    # bajo el texto, se le pone el velo justo que falte.
-    return apaga_zona_texto(im, variante)
+    # Falta el mecanismo de siempre: si aun queda demasiada luz bajo el texto,
+    # monta() le pone el velo justo que falte. Va aparte desde v3.6.13 porque
+    # luces-obra.py compone la misma obra con las luces apagadas y las dos
+    # versiones tienen que llevar el MISMO velo, el de la encendida.
+    return Image.composite(im, Image.new("RGB", (W, H), FONDO), m)
 
 
 # Franja que ocupa el texto de la portada, en fraccion del lienzo. Medida en
@@ -337,8 +343,14 @@ P90_OBJETIVO = 72
 VELO_MAX = 0.72
 
 
-def apaga_zona_texto(im, variante):
-    """Oscurece la franja del texto lo justo para que se lea.
+def _caja_texto(im, variante):
+    x0, y0, x1, y1 = ZONA_TEXTO[variante]
+    return (int(im.width * x0), int(im.height * y0),
+            int(im.width * x1), int(im.height * y1))
+
+
+def velo_necesario(im, variante):
+    """Cuanto hay que oscurecer la franja del texto para que se lea (0 = nada).
 
     Se intento colocar la obra fuera del texto y no hay sitio: la interfaz
     esta CENTRADA y ocupa la mitad del ancho, y la portada cambia de
@@ -351,10 +363,7 @@ def apaga_zona_texto(im, variante):
     minimo que haga falta. Una obra ya oscura no se toca; una clara recibe un
     velo suave y en degradado, que es como un scrim de portada de toda la vida.
     """
-    x0, y0, x1, y1 = ZONA_TEXTO[variante]
-    caja = (int(im.width * x0), int(im.height * y0),
-            int(im.width * x1), int(im.height * y1))
-    negro = Image.new("RGB", im.size, (6, 8, 5))
+    caja = _caja_texto(im, variante)
 
     def p90(imagen):
         c = imagen.crop(caja)
@@ -362,26 +371,45 @@ def apaga_zona_texto(im, variante):
         v = sorted(0.2126 * a + 0.7152 * b + 0.0722 * d for a, b, d in c.getdata())
         return v[int(len(v) * 0.90)]
 
-    def con_velo(alfa):
-        m = Image.new("L", im.size, 0)
-        ImageDraw.Draw(m).rectangle(caja, fill=int(255 * alfa))
-        # Difuminar el borde del rectangulo convierte el velo en degradado, y
-        # asi no deja un canto recto atravesando la pintura.
-        return Image.composite(negro, im, m.filter(ImageFilter.GaussianBlur(im.width // 14)))
-
     actual = p90(im)
     if actual <= P90_OBJETIVO:
-        return im
+        return 0.0
 
     # La relacion entre alfa y el percentil resultante no es lineal, asi que se
     # aplica, se vuelve a medir y se sube si hace falta.
     alfa = min(VELO_MAX, 1.0 - (P90_OBJETIVO / actual))
-    for _ in range(4):
-        salida = con_velo(alfa)
-        if p90(salida) <= P90_OBJETIVO or alfa >= VELO_MAX:
-            return salida
+    for _ in range(3):
+        if alfa >= VELO_MAX or p90(pon_velo(im, variante, alfa)) <= P90_OBJETIVO:
+            break
         alfa = min(VELO_MAX, alfa + (1.0 - alfa) * 0.5)
-    return salida
+    return alfa
+
+
+def pon_velo(im, variante, alfa):
+    if alfa <= 0:
+        return im
+    m = Image.new("L", im.size, 0)
+    ImageDraw.Draw(m).rectangle(_caja_texto(im, variante), fill=int(255 * alfa))
+    # Difuminar el borde del rectangulo convierte el velo en degradado, y asi
+    # no deja un canto recto atravesando la pintura.
+    return Image.composite(Image.new("RGB", im.size, (6, 8, 5)), im,
+                           m.filter(ImageFilter.GaussianBlur(im.width // 14)))
+
+
+_luces = None
+
+
+def luces_obra():
+    """scripts/luces-obra.py. Se carga solo para las fechas que tienen o tenian
+    luces: usa OpenCV y numpy, que para montar un fondo no hacen falta."""
+    global _luces
+    if _luces is None:
+        import importlib.util
+        esp = importlib.util.spec_from_file_location(
+            "luces_obra", os.path.join(os.path.dirname(os.path.abspath(__file__)), "luces-obra.py"))
+        _luces = importlib.util.module_from_spec(esp)
+        esp.loader.exec_module(_luces)
+    return _luces
 
 
 def main():
@@ -399,6 +427,12 @@ def main():
     if os.path.exists(ruta_creditos):
         with open(ruta_creditos, encoding="utf-8") as f:
             ya = json.load(f)
+
+    con_luces = {}
+    ruta_luces = os.path.join(DIR_IMG, "luces.json")
+    if os.path.exists(ruta_luces):
+        with open(ruta_luces, encoding="utf-8") as f:
+            con_luces = json.load(f)
 
     for clave in claves:
         entrada = catalogo.get(clave)
@@ -430,6 +464,14 @@ def main():
                 else:
                     d = ficha(resuelve(entrada))
                 d["imagen"], quita = recorta_margen(d["imagen"])
+
+            # v3.6.13: las luces que se encienden y apagan en la portada son de
+            # ESTA imagen. Al cambiarla se rehacen, y si la nueva no las
+            # declara se quitan: las de la anterior serian manchas encima. Va
+            # aqui, antes de guardar el fondo, para que un fallo deje la fecha
+            # como estaba y no a medias.
+            if entrada.get("luces") or clave in con_luces:
+                luces_obra().actualiza(clave, entrada)
         except Exception as e:
             fallos.append((clave, entrada["obra"], str(e)[:150]))
             print("%s  ABORTADO: %s" % (clave, str(e)[:110]))

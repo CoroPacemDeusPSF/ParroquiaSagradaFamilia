@@ -7,7 +7,7 @@
  *               las luciérnagas doradas
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.12
+ *   @version    v3.6.13
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -42,8 +42,14 @@
        cantidad:  { movil: 45, tablet: 45, escritorio: 45 },
                     // hasta 480 px, hasta 1024 px y más de 1024 px de ancho.
                     // Si falta un ancho, toma el del vecino declarado. Un
-                    // número suelto vale para los tres. Tope absoluto: 90.
-                    // Presupuesto recomendado con el tema: 24 / 36 / 60.
+                    // número suelto vale para los tres. Tope absoluto: 160.
+                    // Son puntos quietos lo barato; las que se mueven y las
+                    // grandes, mejor no pasar de 60.
+       columna:   { ancho: 740, borde: 110, alfa: 0.32, estrecha: 0.6 },
+                    // atenúa lo que cae en la columna de lectura, centrada:
+                    // `alfa` dentro de `ancho` px, y transición en `borde` px a
+                    // cada lado. Si la ventana no da para márgenes, `estrecha`
+                    // en toda ella. Sin `columna`, nada se atenúa.
        colores:   [ { peso: 0.5, de: [200,170,40], a: [240,220,80] }, … ],
                     // [r,g,b] o '#rrggbb'. peso relativo; `a` es opcional: si
                     // está, el color sale de un punto al azar entre `de` y
@@ -66,6 +72,10 @@
        titileo:   { min: 0.2, max: 1, ciclo: 7.85 },
                     // el alfa oscila entre alfa*min y alfa*max cada `ciclo`
                     // segundos. null = sin titileo. Nunca por debajo de 1 s.
+                    // `ciclo` puede ser un par [min, max]: cada partícula
+                    // sortea el suyo. Con `irregular: true` la onda deja de ser
+                    // pareja: hay destellos largos y cortos, como los de una
+                    // estrella de verdad.
        forma:     'punto'
                     // 'punto'     disco (por defecto)
                     // 'destello'  estrella de cuatro puntas
@@ -128,7 +138,7 @@
   var FPS = 30;
   var SALTO_MAX = 100;     // ms
   var DPR_MAX = 1.5;
-  var TOPE = 90;           // partículas
+  var TOPE = 160;          // partículas
   var ESCALONES = 6;       // tamaños distintos por rango
   var VARIANTES = 4;       // colores sorteados por entrada con `de` y `a`
   var REVISION = 1000;     // ms entre comprobaciones del DOM
@@ -254,7 +264,8 @@
     else {
       var min = numero(t.min, 0.2), max = numero(t.max, 1);
       r.titileo = { medio: (min + max) / 2, vaiven: (max - min) / 2,
-                    omega: 2 * Math.PI / Math.max(1, numero(t.ciclo, 7.85)) };
+                    ciclo: par(t.ciclo, [7.85, 7.85]).map(function (c) { return Math.max(1, c); }),
+                    irregular: !!t.irregular };
     }
     return r;
   }
@@ -299,6 +310,9 @@
       s.id = 0; s.peso = 1; s.forma = 'punto'; s.cantidad = null;
       n.sueltas.push(s);
     }
+    var k = p.columna;
+    n.columna = k ? { medio: Math.max(0, numero(k.ancho, 740)) / 2, borde: Math.max(1, numero(k.borde, 100)),
+                      alfa: numero(k.alfa, 0.35), estrecha: numero(k.estrecha, 1) } : null;
     n.sprites = {};
     return n;
   }
@@ -379,6 +393,7 @@
       vy: azar(g.velocidad),
       vx: azar(g.deriva.lineal),
       fase: Math.random() * Math.PI * 2,
+      omega: g.titileo ? 2 * Math.PI / azar(g.titileo.ciclo) : 0,
       alfa: azar(g.alfa),
       margen: Math.max(20, s.medio),
       s: s
@@ -429,6 +444,13 @@
   }
 
   var fotogramas = 0;
+  var quieto = false;      // sin movimiento: se pinta un solo fotograma
+
+  function enColumna(x) {
+    var k = P.columna, d = Math.abs(x - ancho / 2) - k.medio;
+    if (ancho / 2 < k.medio + k.borde) return k.estrecha;
+    return d <= 0 ? k.alfa : (d >= k.borde ? 1 : k.alfa + (1 - k.alfa) * d / k.borde);
+  }
 
   function pintar() {
     fotogramas++;
@@ -438,7 +460,14 @@
     for (var i = 0; i < lista.length; i++) {
       var p = lista[i], m = p.s.medio, t = p.g.titileo;
       var a = p.alfa * entrada;
-      if (t) a *= t.medio + t.vaiven * Math.sin(reloj * t.omega + p.fase);
+      if (t) {
+        var o = reloj * p.omega + p.fase;
+        /* Quieto, las irregulares van en su punto alto: en la fase que tocara,
+           algunas se quedarían apagadas para siempre. */
+        a *= t.medio + t.vaiven * (!t.irregular ? Math.sin(o)
+          : quieto ? 1 : 0.62 * Math.sin(o) + 0.38 * Math.sin(o * 2.3 + p.fase * 3));
+      }
+      if (P.columna) a *= enColumna(p.x);
       if (a <= 0.002) continue;
       ctx.globalAlpha = a > 1 ? 1 : a;
       ctx.drawImage(p.s.img, p.x - m, p.y - m, m * 2, m * 2);
@@ -492,13 +521,14 @@
   /* Único sitio que decide si el bucle corre. */
   function evaluar() {
     var m = motivos();
+    quieto = m.indexOf('movimiento') !== -1 || m.indexOf('sistema') !== -1;
     if (!m.length) {
       if (guardia) { clearTimeout(guardia); guardia = 0; }
       if (!raf) { ultimo = 0; revisado = 0; raf = requestAnimationFrame(paso); }
       return;
     }
     detener();
-    if (m.indexOf('movimiento') !== -1 || m.indexOf('sistema') !== -1) {
+    if (quieto) {
       entrada = 1;
       pintar();
       return;
