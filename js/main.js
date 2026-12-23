@@ -6,7 +6,7 @@
  *   @brief      Bootstrap del index.html (selector de cancioneros)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.2.46
+ *   @version    v3.6.13r8
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -27,31 +27,6 @@ function showYear(year) {
   document.querySelector('.year-tab[data-year="' + year + '"]').classList.add('active');
   document.getElementById('year-' + year).classList.add('active');
 }
-
-// ── HAMBURGER MENU ────────────────────────────
-const hamburger = document.getElementById('hamburger');
-const mobileMenu = document.getElementById('mobile-menu');
-
-hamburger.addEventListener('click', () => {
-  hamburger.classList.toggle('open');
-  mobileMenu.classList.toggle('open');
-  document.body.style.overflow = mobileMenu.classList.contains('open') ? 'hidden' : '';
-});
-
-document.getElementById('mobile-menu-close').addEventListener('click', () => {
-  hamburger.classList.remove('open');
-  mobileMenu.classList.remove('open');
-  document.body.style.overflow = '';
-});
-
-// Close mobile menu on nav link click
-document.querySelectorAll('.mobile-menu a').forEach(a => {
-  a.addEventListener('click', () => {
-    hamburger.classList.remove('open');
-    mobileMenu.classList.remove('open');
-    document.body.style.overflow = '';
-  });
-});
 
 // ── CANCIONERO MODAL ──────────────────────────
 const modal = document.getElementById('cancionero-modal');

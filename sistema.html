@@ -4,25 +4,51 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0B1409">
+<meta name="theme-color" content="#FAF5EC">
 <title>Sistema · Pacem Deus</title>
 <!--
   Coro Pacem Deus — página Sistema (v3.6.10)
   Monitoreo de visitas y del sitio, solo para Renzo y solo de lectura.
   Interfaz en Preact + htm (js/sistema/), sin compilar. Los datos los escribe
   el módulo 39 en /monitor y las reglas v3.6.10 solo dejan leerlos a su UID.
+  Pantalla propia con la misma barra de pestañas que la portada (v3.6.13r8):
+  css/portal-base.css y js/portal-nav.js son los mismos archivos.
   Esta página no carga el módulo 39: abrirla no cuenta como visita.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Proza+Libre:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/sistema.css?v=3.6.10">
+<link rel="stylesheet" href="css/sistema.css?v=3.6.13r8">
+<link rel="stylesheet" href="css/portal-base.css?v=3.6.13r8">
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
-<script type="module" src="js/sistema/app.js?v=3.6.10r2"></script>
+<script type="module" src="js/sistema/app.js?v=3.6.13r8"></script>
 </head>
 <body>
+<div id="mobile-menu" class="mobile-menu">
+  <button id="mobile-menu-close" class="mobile-menu-close" aria-label="Cerrar">✕</button>
+  <a href="./#inicio">Inicio</a>
+  <a href="./#cancioneros">Cancioneros</a>
+  <a href="./#about">El Coro</a>
+  <a href="./#contacto">Contacto</a>
+  <a href="sistema.html" class="nav-acceso" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-acceso-texto>Acceder</span></a>
+</div>
+<nav class="site-nav" aria-label="Principal">
+  <a href="./" class="nav-logo">Pacem Deus</a>
+  <ul class="nav-links">
+    <li><a href="./#inicio">Inicio</a></li>
+    <li><a href="./#cancioneros">Cancioneros</a></li>
+    <li><a href="./#about">El Coro</a></li>
+    <li><a href="./#contacto">Contacto</a></li>
+    <li><a href="sistema.html" class="nav-acceso active" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-acceso-texto>Acceder</span></a></li>
+  </ul>
+  <button class="hamburger" id="hamburger" aria-label="Menú">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
 <div id="app"><p class="arranque">Cargando…</p></div>
 <noscript><p class="arranque">Esta página necesita JavaScript.</p></noscript>
+<script src="js/portal-nav.js?v=3.6.13r8"></script>
+<script src="js/acceso.js?v=3.6.13r8"></script>
 </body>
 </html>

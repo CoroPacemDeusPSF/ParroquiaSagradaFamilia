@@ -5,7 +5,7 @@
  *   @file       js/sistema/app.js
  *   @brief      Página Sistema: interfaz (Preact + htm, sin compilar)
  *   @project    Cancionero Dominical
- *   @version    v3.6.10r2
+ *   @version    v3.6.13r8
  *
  * ────────────────────────────────────────────────────────────────────────────
  *
@@ -61,9 +61,10 @@ function useCuenta() {
     }
     if (!window.firebase.apps.length) window.firebase.initializeApp(CONFIG);
     return window.firebase.auth().onAuthStateChanged((u) => {
-      // La marca le dice a la portada (js/acceso.js) que en este equipo vale
-      // la pena cargar el inicio de sesión para mostrar la sección Sistema.
+      // La marca rotula la pestaña del candado, aquí y en la portada
+      // (js/acceso.js): «Sistema» si en este equipo entró Renzo, «Acceder» si no.
       escribirLocal('pdAccesoSistema', u && u.uid === D.RENZO ? '1' : null);
+      window.dispatchEvent(new Event('pd:acceso'));
       if (!u) setCuenta({ fase: 'fuera' });
       else if (u.uid !== D.RENZO) setCuenta({ fase: 'ajena', user: u });
       else setCuenta({ fase: 'dentro', user: u });
@@ -559,25 +560,25 @@ function App() {
 
   return html`
     <div class="app">
-      <header class="cabeza">
-        <div class="cabeza-fila">
-          <div class="marca">
-            <${Cruz} />
-            <div><p class="eyebrow">Cancionero Pacem Deus</p><h1>Sistema</h1></div>
-          </div>
-          <div class="cuenta">
-            ${cuenta.fase === 'demo'
-              ? html`<span class="demo">Datos de muestra</span>`
-              : html`<span class="c-nombre">${cuenta.user.displayName || cuenta.user.email}</span>
-                     <button class="enlace" onClick=${salir}>Salir</button>`}
-          </div>
+      <div class="cabeza-fila titular">
+        <div class="marca">
+          <${Cruz} />
+          <h1>Sistema</h1>
         </div>
+        <div class="cuenta">
+          ${cuenta.fase === 'demo'
+            ? html`<span class="demo">Datos de muestra</span>`
+            : html`<span class="c-nombre">${cuenta.user.displayName || cuenta.user.email}</span>
+                   <button class="enlace" onClick=${salir}>Salir</button>`}
+        </div>
+      </div>
+      <header class="cabeza">
         <div class="cabeza-fila controles">
           <div class="segmentado" role="group" aria-label="Periodo">
             ${RANGOS.map((x) => html`<button aria-pressed=${rango === x.id} onClick=${() => elegirRango(x.id)}>${x.txt}</button>`)}
           </div>
           <span class="carga">
-            ${st.fase === 'cargando' ? 'Cargando…' : st.cargado ? 'Actualizado ' + D.hhmm(st.cargado) : ''}
+            ${st.fase === 'cargando' ? 'Cargando…' : st.cargado ? html`<span><span class="carga-txt">Actualizado </span>${D.hhmm(st.cargado)}</span>` : ''}
             <button class="enlace" onClick=${recargar} aria-label="Actualizar ahora">Actualizar</button>
           </span>
         </div>
@@ -606,4 +607,6 @@ function App() {
     </div>`;
 }
 
-render(html`<${App} />`, document.getElementById('app'));
+const raiz = document.getElementById('app');
+raiz.textContent = '';   // fuera el «Cargando…» del arranque: Preact no lo retira
+render(html`<${App} />`, raiz);
