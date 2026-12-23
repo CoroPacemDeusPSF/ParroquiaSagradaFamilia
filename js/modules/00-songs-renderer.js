@@ -384,9 +384,8 @@
        final, como pidió Renzo. Es una sección por TIEMPO, no por momento
        de la Misa: el momento en que se canta cada uno (Entrada, Ofertorio,
        Comunión…) va en las etiquetas de su contexto, de donde también lo
-       lee el asistente (módulo 19). Un canto de Navidad que sí tiene un
-       momento fijo puede vivir en la sección de ese momento, como
-       «Pastorcitos de Judea» en Entrada. */
+       lee el asistente (módulo 19). Desde la v3.6.13r16 todos los
+       de Navidad viven aquí, también «Pastorcitos de Judea» (Entrada). */
     'Navidad':                                  'sec-navidad'
   };
 
