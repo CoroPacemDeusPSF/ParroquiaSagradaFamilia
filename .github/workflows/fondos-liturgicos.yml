@@ -5,10 +5,15 @@
 #   Genera las ilustraciones de portada y abre un Pull Request para aprobarlas.
 #
 #   DOS MODOS
-#     • Semanal (automático, lunes): el próximo domingo.
+#     • Un domingo (manual): el próximo, o el que se indique en `sunday`.
 #     • Lote (manual, con `hasta`): todos los domingos que falten hasta esa
 #       fecha, en un solo PR. Los evangelios están fijados de antemano, así que
 #       no hay razón para esperar a que llegue cada semana.
+#
+#   SOLO A MANO DESDE EL 24-DIC-2026
+#   Corría cada lunes; Renzo pidió apagarla porque ya no generaba nada: los
+#   fondos se montan con scripts/montar-obra.py. Para volver a encenderla,
+#   añadir en `on:`   schedule: [{ cron: '0 11 * * 1' }]   (lunes 06:00 de Lima).
 #
 #   POR QUÉ UN PR Y NO UN COMMIT DIRECTO
 #   Una imagen generada puede salir con iconografía equivocada, con una mano de
@@ -29,12 +34,9 @@
 #     IMAGE_QUALITY=medium baja bastante. Dos imagenes por domingo.
 # ────────────────────────────────────────────────────────────────────────────
 
-name: Fondos litúrgicos semanales
+name: Fondos litúrgicos (manual)
 
 on:
-  schedule:
-    # Lunes 11:00 UTC = 06:00 en Lima. Deja toda la semana para revisar el PR.
-    - cron: '0 11 * * 1'
   workflow_dispatch:
     inputs:
       sunday:

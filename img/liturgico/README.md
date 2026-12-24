@@ -76,10 +76,11 @@ El preset completo —estilo maestro, paleta, encuadres, prompts y control de ca
 
 ---
 
-## Generación automática
+## Generación con IA (solo a mano)
 
-`.github/workflows/fondos-liturgicos.yml` genera las dos ilustraciones cada **lunes a las
-06:00 de Lima** y abre un **Pull Request** para que las apruebes. Fusionarlo redespliega el
+Desde el 24-dic-2026 ya no corre sola cada lunes: los fondos se montan con
+`scripts/montar-obra.py`. Si se lanza a mano, `.github/workflows/fondos-liturgicos.yml`
+genera las dos ilustraciones y abre un **Pull Request** para que las apruebes. Fusionarlo redespliega el
 sitio; no fusionarlo deja la portada con el degradado del color litúrgico, que es un estado
 válido.
 
@@ -93,7 +94,7 @@ válido.
 
 ### Probarlo sin gastar crédito
 
-En **Actions → Fondos litúrgicos semanales → Run workflow**, marcar **dry_run**: imprime los
+En **Actions → Fondos litúrgicos (manual) → Run workflow**, marcar **dry_run**: imprime los
 dos prompts que enviaría y no llama a la API. Se puede pasar también un domingo concreto en
 `sunday` para adelantar una semana o rehacer una pasada.
 
