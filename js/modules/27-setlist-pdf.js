@@ -6,7 +6,7 @@
  *   @brief      Orquestación: genera PDF vectorial del SetList y lo abre en el visor
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.15
+ *   @version    v3.6.16
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -20,7 +20,7 @@
 
    FLUJO COMPLETO:
      1. Usuario tap "Imprimir PDF" en SetList toolbar
-     2. Diálogo "Sin Acordes / Con Acordes"
+     2. Diálogo: fecha de la ceremonia, destino y "Sin Acordes / Con Acordes"
      3. Usuario selecciona modo
      4. Recolectamos cantos del SetList (CPDs) en orden litúrgico
      5. Buscamos cada canto en window.PACEM_SONGS_DATA (poblado por módulo 00)
@@ -67,54 +67,190 @@
      interruptor «Ambiente navideño» (PDNavidad.estado, módulo 40). El módulo 43
      se descarga aquí, solo en temporada, y se empieza a preparar al abrir el
      diálogo para que el PDF no tarde más. Si algo falla, sale el PDF de siempre. */
-  var pedido43 = null;
+  var pedidos = {};
 
-  function carga43() {
-    if (window.PDFNavidad) return Promise.resolve();
-    if (!pedido43) {
-      pedido43 = new Promise(function (ok, mal) {
-        var s = document.createElement('script');
-        s.src = '../js/modules/43-pdf-navidad.js?v=3.6.15';
-        var falla = function () {
+  function trae(url, listo) {
+    if (listo()) return Promise.resolve();
+    if (!pedidos[url]) {
+      pedidos[url] = new Promise(function (ok, mal) {
+        /* Puede que la página ya lo esté bajando (el 40 pide el 41): se espera
+           a ese, porque ejecutarlo dos veces duplicaría los adornos. */
+        var s = document.querySelector('script[src*="' + url.split('/').pop().split('?')[0] + '"]');
+        var mio = !s, reloj;
+        if (mio) { s = document.createElement('script'); s.src = url; }
+        function fin(bien) {
           clearTimeout(reloj);
-          pedido43 = null;
-          if (s.parentNode) s.parentNode.removeChild(s);
-          mal(new Error('no se pudo descargar el tema'));
-        };
+          delete pedidos[url];
+          if (bien) { ok(); return; }
+          if (mio && s.parentNode) s.parentNode.removeChild(s);
+          mal(new Error('no se pudo descargar ' + url));
+        }
         /* Con red mala la descarga puede quedarse colgada sin dar error. */
-        var reloj = setTimeout(falla, 6000);
-        s.onload = function () { clearTimeout(reloj); ok(); };
-        s.onerror = falla;
-        document.head.appendChild(s);
+        reloj = setTimeout(function () { fin(listo()); }, 6000);
+        s.addEventListener('load', function () { fin(listo()); });
+        s.addEventListener('error', function () { fin(false); });
+        if (mio) document.head.appendChild(s);
       });
     }
-    return pedido43;
+    return pedidos[url];
   }
 
-  function temaVigente() {
-    var e = window.PDNavidad && window.PDNavidad.estado();
-    if (!e || !e.activo || !window.PDFBuilder) return Promise.resolve(null);
-    return carga43().then(function () {
-      return window.PDFNavidad.preparar(window.PDFBuilder.nextSundayKey());
+  function carga43() {
+    return trae('../js/modules/43-pdf-navidad.js?v=3.6.16', function () { return !!window.PDFNavidad; });
+  }
+
+  /* Los cerros y el pesebre los dibuja el 41, que la página solo baja con el
+     tema puesto. Para exportar antes de la temporada hay que traerlo. Sin él,
+     el PDF sale igual pero sin cerros. */
+  function carga41() {
+    var s = document.querySelector('script[src*="40-navidad.js"]');
+    if (!s) return Promise.resolve();
+    return trae(s.src.replace('40-navidad.js', '41-navidad-adornos.js'), function () { return !!window.PDNavidadAdornos; })
+      .catch(function (e) { console.warn('[SetListPDF]', e.message); });
+  }
+
+  /* ── Fecha de la ceremonia (v3.6.16) ───────────────────────────────────────
+     El SetList se guarda por domingo, pero no toda Misa es en domingo
+     (Nochebuena, Todos los Santos…). El diálogo pide la fecha, y de ella salen
+     la portada, el nombre del archivo, la obra y el tema de temporada.
+     En una semana corriente viene puesto el domingo; si hay una celebración
+     entre semana no se adivina: hay que elegir. Vive en memoria, no se guarda.
+     `elegida`: la puso la persona, no el módulo. */
+  var fecha = '', elegida = false;
+  var inFecha = document.getElementById('sl-print-fecha');
+  var chips = document.getElementById('sl-print-fechas');
+  var nota = document.getElementById('sl-print-fecha-nota');
+
+  /* Aritmética de claves AAAA-MM-DD en UTC a mediodía: sin zona del equipo. */
+  function suma(k, n) {
+    var d = new Date(k + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function diaSemana(k) { return new Date(k + 'T12:00:00Z').getUTCDay(); }
+  function domingoDe(k) { return suma(k, (7 - diaSemana(k)) % 7); }
+  function valida(k) {
+    return /^20\d\d-\d\d-\d\d$/.test(k) && !isNaN(new Date(k + 'T12:00:00Z')) && suma(k, 0) === k;
+  }
+
+  /* La celebración a la que pertenece una fecha: la primera del calendario
+     desde ese día hasta su domingo (la misma regla que el fondo de la web). */
+  function celebracionDe(k) {
+    var dom = domingoDe(k);
+    return window.PdLitBg ? window.PdLitBg.keyFor(k, dom, window.LITURGICAL_DATA) : dom;
+  }
+
+  /* Fechas que se ofrecen: el domingo y las celebraciones entre semana que
+     vienen antes (o en los dos días siguientes), con su víspera. */
+  function sugeridas() {
+    var data = window.LITURGICAL_DATA || {};
+    var dom = window.PDFBuilder ? window.PDFBuilder.nextSundayKey() : '';
+    var hoy = window.PDLima ? window.PDLima.todayKey() : dom;
+    if (!dom) return [];
+    var hasta = suma(hoy, 2) > dom ? suma(hoy, 2) : dom, v = {};
+    v[dom] = (data[dom] && data[dom].n) || 'Domingo';
+    Object.keys(data).forEach(function (k) {
+      if (k < hoy || k > hasta || diaSemana(k) === 0) return;
+      v[k] = data[k].n;
+      var antes = suma(k, -1);
+      var noche = antes.slice(5) === '12-24';
+      if (antes < hoy) return;
+      if (!v[antes]) v[antes] = noche ? 'Nochebuena' : 'Víspera';
+      else if (noche) v[antes] += ' y Nochebuena';      /* 24 de diciembre en domingo */
+    });
+    return Object.keys(v).sort().map(function (k) { return { k: k, n: v[k] }; });
+  }
+
+  var DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+
+  function pintaFecha(escribiendo) {
+    if (!inFecha) return;
+    /* Mientras se teclea el año la fecha pasa por valores no válidos (0002…):
+       el campo no se toca, o se borraría lo que la persona escribe. */
+    if (!escribiendo && inFecha.value !== fecha) inFecha.value = fecha;
+    Array.prototype.forEach.call(chips.children, function (b) {
+      var si = b.dataset.fecha === fecha;
+      b.classList.toggle('is-active', si);
+      b.setAttribute('aria-pressed', si ? 'true' : 'false');
+    });
+    nota.textContent = fecha ? window.PDFBuilder.formatBodaDate(fecha) : 'Elige la fecha para poder exportar';
+    nota.classList.toggle('falta', !fecha);
+    Array.prototype.forEach.call(dialogOverlay.querySelectorAll('.sl-print-option'), function (b) { b.disabled = !fecha; });
+  }
+
+  function ponFecha(k, escribiendo) {
+    fecha = valida(k) ? k : '';
+    if (fecha) preparaTema(fecha);
+    pintaFecha(escribiendo);
+  }
+
+  function pideFecha() {
+    var lista = sugeridas(), hoy = window.PDLima ? window.PDLima.todayKey() : '';
+    /* Una fecha elegida antes vale mientras no haya pasado; la que se puso
+       sola se vuelve a decidir. */
+    if (!elegida || fecha < hoy) { fecha = ''; elegida = false; }
+    if (!inFecha) { fecha = fecha || window.PDFBuilder.nextSundayKey(); return; }
+    chips.textContent = '';
+    lista.forEach(function (s) {
+      var b = document.createElement('button'), d = document.createElement('b'), n = document.createElement('span');
+      b.type = 'button';
+      b.className = 'sl-print-fecha-btn';
+      b.dataset.action = 'sl-print-fecha';
+      b.dataset.fecha = s.k;
+      d.textContent = DIAS[diaSemana(s.k)] + ' ' + parseInt(s.k.slice(8), 10) + ' ' + MESES[parseInt(s.k.slice(5, 7), 10) - 1];
+      n.textContent = s.n;
+      b.appendChild(d); b.appendChild(n);
+      chips.appendChild(b);
+    });
+    ponFecha(fecha || (lista.length === 1 ? lista[0].k : ''));
+  }
+
+  if (inFecha) inFecha.addEventListener('input', function () { elegida = true; ponFecha(inFecha.value, true); });
+
+  /* ¿Lleva tema el PDF de esa fecha? Manda la fecha de la ceremonia, no el día
+     en que se exporta: el PDF de Nochebuena hecho el 18 ya va de Navidad, y el
+     del 17 de enero hecho el 9 no. */
+  function llevaTema(k) {
+    var N = window.PDNavidad, e = N && N.estado();
+    if (!e || !window.PDFBuilder || document.body.classList.contains('novios-mode')) return false;
+    if (e.forzado === '1' || e.forzado === '0') return e.activo;
+    if (!e.preferencia) return false;
+    var t = N.esTemporada(k, domingoDe(k), window.LITURGICAL_DATA);
+    if (t !== null) return t;
+    return N.RANGOS.some(function (r) { return k >= r[0] && k <= r[1]; });
+  }
+
+  function temaVigente(k) {
+    if (!llevaTema(k)) return Promise.resolve(null);
+    var cel = celebracionDe(k);
+    return Promise.all([carga43(), carga41()]).then(function () {
+      /* Una Misa de víspera es ya la del día siguiente: en Nochebuena, el Niño
+         está en el pesebre. */
+      return window.PDFNavidad.preparar(suma(k, 1) === cel ? cel : k, cel, domingoDe(k));
     }).catch(function (err) {
       console.warn('[SetListPDF] Sin tema de Navidad en el PDF:', err.message);
+      temaListo = null;              /* la próxima vez se vuelve a intentar */
       return null;
     });
   }
 
-  /* Lo preparado al abrir el diálogo vale mientras no cambien el domingo ni el
-     interruptor (un celular dormido puede despertar en lunes). */
+  /* Se prepara al elegir la fecha; vale mientras no cambien ella ni el
+     interruptor. */
   var temaListo = null, temaClave = '';
 
-  function claveTema() {
-    var e = window.PDNavidad && window.PDNavidad.estado();
-    return (e && e.activo ? 'navidad ' : '') + (window.PDFBuilder ? window.PDFBuilder.nextSundayKey() : '');
+  function preparaTema(k) {
+    var c = k + (llevaTema(k) ? ' navidad' : '');
+    if (temaListo && c === temaClave) return temaListo;
+    temaClave = c;
+    temaListo = temaVigente(k);
+    return temaListo;
   }
 
   function openDialog()  {
     setDestination(destination);
-    temaClave = claveTema();
-    temaListo = temaVigente();
+    temaListo = null;                /* si antes faltó una imagen, otro intento */
+    pideFecha();
     dialogOverlay.classList.add('open');
   }
   function closeDialog() { dialogOverlay.classList.remove('open'); }
@@ -417,19 +553,12 @@
    * Ejemplo: "Cancionero Pacem Deus - Domingo 3 mayo 2026.pdf"
    *          "Cancionero Pacem Deus - Domingo 3 mayo 2026 (con acordes).pdf"
    */
-  function buildFileName(withChords) {
-    /* v3.6.8r7: el domingo es el de window.PDSunday (módulo 21, hora de
-       Lima), el mismo que la portada y la fecha dentro del PDF. La cuenta
-       propia de antes usaba la hora del dispositivo y, con `|| 7`, en
-       domingo nombraba el archivo con el domingo SIGUIENTE. */
-    var sunday;
-    if (window.PDSunday && typeof window.PDSunday.date === 'function') {
-      sunday = window.PDSunday.date();
-    } else {
-      var today = new Date();
-      sunday = new Date(today);
-      sunday.setDate(today.getDate() + (7 - today.getDay()) % 7);
-    }
+  function buildFileName(withChords, fecha) {
+    /* v3.6.16: la fecha de la ceremonia elegida en el diálogo. Mediodía local:
+       un cambio de horario del dispositivo no corre el día. */
+    var p = fecha.split('-');
+    var dia = new Date(+p[0], +p[1] - 1, +p[2], 12);
+    var dias = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
 
     /* Meses sin tildes para máxima compatibilidad de filename */
     var meses = [
@@ -437,8 +566,8 @@
       'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
     ];
 
-    var dateLabel = 'Domingo ' + sunday.getDate() + ' ' +
-                    meses[sunday.getMonth()] + ' ' + sunday.getFullYear();
+    var dateLabel = dias[dia.getDay()] + ' ' + dia.getDate() + ' ' +
+                    meses[dia.getMonth()] + ' ' + dia.getFullYear();
 
     var base = 'Cancionero Pacem Deus - ' + dateLabel;
     var suffix = withChords ? ' (con acordes)' : '';
@@ -453,6 +582,9 @@
    * @param {boolean} withChords
    */
   function generatePdf(withChords) {
+    if (!fecha) { pintaFecha(); return; }
+    /* Copias: mientras se genera, el diálogo puede volver a abrirse. */
+    var dia = fecha, destino = destination;
     closeDialog();
     showLoading('Generando PDF...');
 
@@ -460,14 +592,14 @@
        síncrono de jsPDF. Importante: este delay NO rompe la "user activation"
        de Web Share API porque seguimos dentro de la cadena del click. */
     setTimeout(function () {
-      runGeneration(withChords).catch(function (err) {
+      runGeneration(withChords, dia, destino).catch(function (err) {
         console.error('[SetListPDF]', err);
         showError(err.message || 'Error desconocido.');
       });
     }, 50);
   }
 
-  function runGeneration(withChords) {
+  function runGeneration(withChords, fecha, destino) {
     return ensureJsPDFLoaded().then(function () {
       var songs = collectSetlistSongs();
       if (songs.length === 0) {
@@ -485,17 +617,19 @@
 
          Si la semana no tiene ilustración, build devuelve null y la portada
          sale como siempre. Por eso no hace falta rama de error aquí. */
-      var clave = window.PDFBuilder.nextSundayKey();
+      var cel = celebracionDe(fecha), dom = domingoDe(fecha);
       function portada() {
-        return (window.PDFCoverImage && clave)
-          ? window.PDFCoverImage.build(clave)
-          : Promise.resolve(null);
+        if (!window.PDFCoverImage) return Promise.resolve(null);
+        /* Si la celebración entre semana no tiene obra, la de su domingo. */
+        return window.PDFCoverImage.build(cel).then(function (c) {
+          return c || cel === dom ? c : window.PDFCoverImage.build(dom);
+        });
       }
 
       function construye(coverImage, tema) {
         return window.PDFBuilder.buildPdf(songs, {
           withChords: withChords,
-          dateLabel:  window.PDFBuilder.formatNextSunday(),
+          dateLabel:  window.PDFBuilder.formatBodaDate(fecha),
           coverImage: coverImage,
           tema:       tema
         });
@@ -503,7 +637,7 @@
 
       /* Con tema, la portada la trae el tema. Si el tema fallara al dibujar,
          se rehace sin él: un adorno nunca deja al coro sin su PDF. */
-      return (temaListo && temaClave === claveTema() ? temaListo : temaVigente()).then(function (tema) {
+      return preparaTema(fecha).then(function (tema) {
         if (tema) {
           try { return construye(null, tema); }
           catch (e) { console.error('[SetListPDF] Falló el tema; PDF sin adornos:', e); }
@@ -513,10 +647,10 @@
 
         hideLoading();
 
-        var filename = buildFileName(withChords);
+        var filename = buildFileName(withChords, fecha);
 
         /* v3.6.7r18: el destino lo elige el usuario en el diálogo. */
-        if (destination === 'download') downloadPdf(blob, filename);
+        if (destino === 'download') downloadPdf(blob, filename);
         else                            shareOrOpenPdf(blob, filename);
       });
     });
@@ -532,6 +666,10 @@
     if (action === 'sl-print') {
       ev.preventDefault();
       openDialog();
+    } else if (action === 'sl-print-fecha') {
+      ev.preventDefault();
+      elegida = true;
+      ponFecha(target.dataset.fecha);
     } else if (action === 'sl-print-dest') {
       ev.preventDefault();
       setDestination(target.dataset.dest);

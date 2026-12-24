@@ -5,7 +5,7 @@
  *   @file       js/modules/43-pdf-navidad.js
  *   @brief      Tema de Navidad «Noche de Belén» para el PDF del SetList
  *   @project    Cancionero Dominical
- *   @version    v3.6.15
+ *   @version    v3.6.16
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -21,7 +21,7 @@
    QUIÉN HACE QUÉ
      27-setlist-pdf    pregunta a PDNavidad.estado() si el tema está activo y,
                        si lo está, descarga este módulo. No lleva <script>.
-     este módulo       preparar(domingo) dibuja las piezas en lienzos (es
+     este módulo       preparar(fecha…) dibuja las piezas en lienzos (es
                        asíncrono) y devuelve el tema: colores y funciones.
      26e-pdf-builder   buildPdf(cantos, { tema }) llama a esas funciones en
                        lugar de las suyas. Sin tema, el PDF es el de siempre.
@@ -36,7 +36,7 @@
 
    Los cerros y el pesebre los dibuja el módulo 41 (PDNavidadAdornos.belen): un
    solo dibujo para la web y para el PDF. La etapa (Niño, Reyes) es la del
-   domingo del PDF, no la del día en que se genera.
+   ceremonia, no la del día en que se genera.
    ============================================================================ */
 
 (function (global) {
@@ -420,16 +420,22 @@
   /* ── API ───────────────────────────────────────────────────────────────── */
 
   /**
-   * Prepara el tema para el PDF de un domingo. Nunca rechaza por falta de la
-   * obra o de los cerros: son estados normales.
-   * @param   {string} domingo 'AAAA-MM-DD'
+   * Prepara el tema para el PDF de una ceremonia. Nunca rechaza por falta de la
+   * obra o de los cerros: son estados normales. Claves 'AAAA-MM-DD'.
+   * @param   {string} dia      decide la etapa (Niño en el pesebre, Reyes)
+   * @param   {string} [clave]  de quién es la obra de la portada (por defecto, dia)
+   * @param   {string} [otra]   obra de reserva si esa no tiene
    * @returns {Promise<Object>} tema para PDFBuilder.buildPdf(cantos, { tema })
    */
-  function preparar(domingo) {
-    var etapa = global.PDNavidad ? global.PDNavidad.etapa(domingo, global.LITURGICAL_DATA) : 'natividad';
-    var obra = global.PDFCoverImage
-      ? global.PDFCoverImage.build(domingo, { velo: [21, 36, 84], minimo: 0.5, texto: [241, 208, 138], decora: adornaBanda })
-      : Promise.resolve(null);
+  function preparar(dia, clave, otra) {
+    var etapa = global.PDNavidad ? global.PDNavidad.etapa(dia, global.LITURGICAL_DATA) : 'natividad';
+    function compone(k) {
+      return global.PDFCoverImage && k
+        ? global.PDFCoverImage.build(k, { velo: [21, 36, 84], minimo: 0.5, texto: [241, 208, 138], decora: adornaBanda })
+        : Promise.resolve(null);
+    }
+    clave = clave || dia;
+    var obra = compone(clave).then(function (o) { return o || otra === clave ? o : compone(otra); });
     return Promise.all([obra, cerros(etapa, true), cerros(etapa, false)]).then(function (r) {
       return tema({
         banda: r[0] ? r[0].dataUrl : bandaSinObra(),

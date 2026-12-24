@@ -335,6 +335,9 @@ body.dev-mode .sl-clear { display: block; }
   padding: 1.5rem;
   max-width: 380px;
   width: 100%;
+  max-height: 100%;        /* celular apaisado: se desplaza, no se corta */
+  overflow-y: auto;
+  box-sizing: border-box;
   text-align: center;
 }
 .sl-print-dialog-title {
@@ -351,6 +354,59 @@ body.dev-mode .sl-clear { display: block; }
   color: #C0C5B5;
   margin-bottom: 1.2rem;
 }
+/* ── Fecha de la ceremonia (v3.6.16) ──────────────────────────────────────── */
+.sl-print-fecha { margin-bottom: 1rem; }
+.sl-print-fecha-rotulo {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #E8E0C8;
+}
+.sl-print-fechas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.4rem, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.sl-print-fecha-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.5rem 0.35rem;
+  color: #E8E0C8;
+  background: rgba(200,148,60,0.08);
+  border: 1px solid rgba(200,148,60,0.3);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.sl-print-fecha-btn b { font-family: 'Cinzel', serif; font-weight: 600; font-size: 0.72rem; letter-spacing: 0.04em; }
+.sl-print-fecha-btn span { font-family: 'Cormorant Garamond', serif; font-size: 0.85rem; line-height: 1.1; color: #C0C5B5; }
+.sl-print-fecha-btn:hover { background: rgba(200,148,60,0.18); border-color: rgba(200,148,60,0.6); }
+.sl-print-fecha-btn.is-active { color: #FFE4A0; background: rgba(200,148,60,0.26); border-color: #D4A04A; }
+.sl-print-fecha-btn.is-active span { color: #F1E3BE; }
+.sl-print-fecha-input {
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.7rem;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.05rem;      /* 16 px o más: iOS no amplía la página al tocarlo */
+  color: #E8E0C8;
+  color-scheme: dark;
+  background: rgba(0,0,0,0.25);
+  border: 1px solid rgba(200,148,60,0.3);
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+.sl-print-fecha-nota { margin-top: 0.35rem; font-family: 'Cormorant Garamond', serif; font-size: 1rem; color: #C0C5B5; }
+.sl-print-fecha-nota.falta { color: #FFCF7A; }
+.sl-print-option:disabled { opacity: 0.45; cursor: not-allowed; }
+
 /* ── Selector de destino: Compartir | Descargar (v3.6.7r18) ───────────────
    Control segmentado. El estado activo lo marca el módulo 27 con .is-active
    y aria-pressed, y se conserva mientras dure la sesión. */

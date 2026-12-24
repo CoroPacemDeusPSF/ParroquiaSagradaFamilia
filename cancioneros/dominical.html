@@ -151,7 +151,7 @@
   }catch(e){/* si algo falla aquí, el módulo 36 hace su trabajo igual */}
 })();
 </script>
-<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.15">
+<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.16">
 <!-- flatpickr (date picker) — cargado desde cdnjs. v3.6.0r3 reemplazó
      el rodillo custom buggy por esta librería madura (~30KB, MIT). -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
@@ -586,7 +586,16 @@
 <div class="sl-print-dialog-overlay" id="sl-print-dialog-overlay">
   <div class="sl-print-dialog">
     <div class="sl-print-dialog-title">Exportar SetList</div>
-    <div class="sl-print-dialog-subtitle">Elige el destino y el formato</div>
+    <div class="sl-print-dialog-subtitle">Elige la fecha, el destino y el formato</div>
+
+    <!-- v3.6.16: el PDF lleva la fecha de la ceremonia, no siempre el domingo.
+         Los botones los pone el módulo 27 según el calendario. -->
+    <div class="sl-print-fecha" role="group" aria-labelledby="sl-print-fecha-rotulo">
+      <label class="sl-print-fecha-rotulo" id="sl-print-fecha-rotulo" for="sl-print-fecha">Fecha de la ceremonia</label>
+      <div class="sl-print-fechas" id="sl-print-fechas"></div>
+      <input type="date" class="sl-print-fecha-input" id="sl-print-fecha" min="2025-01-01" max="2099-12-31" aria-describedby="sl-print-fecha-nota">
+      <div class="sl-print-fecha-nota" id="sl-print-fecha-nota" aria-live="polite"></div>
+    </div>
 
     <div class="sl-print-dest" role="group" aria-label="Destino del PDF">
       <button type="button" class="sl-print-dest-btn is-active" data-action="sl-print-dest" data-dest="share" aria-pressed="true">
@@ -682,7 +691,7 @@
 
   <div class="ceremony-cover">
     <div class="ceremony-icon" id="pd-coro-trigger"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 4L12 24v32h40V24L32 4z"/><line x1="32" y1="4" x2="32" y2="18"/><line x1="26" y1="12" x2="38" y2="12"/><rect x="24" y="38" width="16" height="18" rx="8"/><path d="M12 56h40"/></svg></div>
-    <span class="cancionero-version">v3.6.15</span>
+    <span class="cancionero-version">v3.6.16</span>
     <p class="ceremony-eyebrow ceremony-eyebrow--script">Coro Pacem Deus</p>
     <h2 class="ceremony-title">Cancionero Dominical</h2>
     <p class="ceremony-date">Parroquia de la Sagrada Familia</p>
@@ -843,7 +852,7 @@
 <script src="../js/modules/26d-pdf-parser.js?v=3.6.15"></script>
 <script src="../js/modules/26e-pdf-builder.js?v=3.6.15"></script>
 <script src="../js/modules/38-pdf-cover-image.js?v=3.6.15"></script>
-<script src="../js/modules/27-setlist-pdf.js?v=3.6.15"></script>
+<script src="../js/modules/27-setlist-pdf.js?v=3.6.16"></script>
 <!-- ══ MÓDULOS NUEVOS DEL MODO BODAS (v3.3.0) ══
      29 depende de window.playModeIntro (módulo 05). 30 es paralelo al 23.
      Ambos deben cargar después de los módulos del Modo Coro para que la
