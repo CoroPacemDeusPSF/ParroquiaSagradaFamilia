@@ -6,7 +6,7 @@
  *   @brief      Panel SetList lateral (próximo domingo, Firebase, drag & drop)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8r7
+ *   @version    v3.6.16r2
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -100,6 +100,7 @@
     { id: 'entrada-2',  label: 'Entrada',   sub: '2' },
     { id: 'piedad',     label: 'Piedad',    defaultEmpty: true },
     { id: 'gloria',     label: 'Gloria',    defaultEmpty: true,  liturgical: 'gloria' },
+    { id: 'salmo',      label: 'Salmo',     defaultEmpty: true },
     { id: 'evangelio',  label: 'Evangelio', defaultEmpty: true,  liturgical: 'aleluya' },
     { id: 'ofertorio-1',label: 'Ofertorio', defaultEmpty: true },
     { id: 'ofertorio-2',label: 'Ofertorio', sub: '2' },
@@ -120,6 +121,7 @@
     'Entrada':   'sec-entrada',
     'Piedad':    'sec-piedad',
     'Gloria':    'sec-gloria',
+    'Salmo':     'sec-navidad-salmo',   /* de momento, los salmos cantados están en Navidad */
     'Evangelio': 'sec-aleluya',
     'Ofertorio': 'sec-ofertorio',
     'Santo':     'sec-santo',
@@ -141,6 +143,7 @@
     'Entrada': 'entrada',
     'Piedad': 'piedad',
     'Gloria': 'gloria',
+    'Salmo': 'salmo',
     'Aleluya': 'evangelio',
     'Aclamación del Evangelio': 'evangelio',
     'Ofertorio': 'ofertorio',
@@ -635,7 +638,8 @@
   function detectMoment(card) {
     var momentEl = card.querySelector('.song-moment-label');
     var momentText = momentEl ? momentEl.textContent.trim() : '';
-    return TAG_MAP[momentText] || null;
+    /* Los de Navidad dicen «Navidad»: su momento de la Misa va en data-submoment. */
+    return TAG_MAP[momentText] || TAG_MAP[momentEl ? momentEl.dataset.submoment : ''] || null;
   }
 
   function openAddDialog(cpd, title, suggestedMoment) {
