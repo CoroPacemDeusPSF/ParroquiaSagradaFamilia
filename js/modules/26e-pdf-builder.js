@@ -6,7 +6,7 @@
  *   @brief      Constructor de PDF vectorial con identidad visual Pacem Deus
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.7r31
+ *   @version    v3.6.15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -36,6 +36,28 @@
        y caben en su totalidad en la siguiente página, saltan; si son más
        grandes que una página entera, se parten dejando mínimo 2 líneas
        en cada página.
+
+   ENCUADRE (v3.6.15), medido sobre los 190 cantos con y sin acordes:
+     • Encaje: si achicando la letra hasta un 12 % el canto ocupa una página
+       menos, se achica lo justo. Menos vueltas de hoja mientras se toca, y
+       sin páginas finales con dos versos. Lo decide encaje(), que ensaya el
+       canto sin dibujarlo con las mismas funciones que después lo dibujan.
+     • Un verso más ancho que la hoja achica la letra de ese canto: antes se
+       cortaba por la derecha.
+     • El ornamento final nunca estrena página.
+     • La cabecera nunca se queda sola: si la primera sección no cabe entera
+       debajo, se parte en vez de saltar.
+     • Al partir una sección quedan al menos 2 versos a cada lado.
+     • Las alturas salen de una sola función (altoItem): antes la estimación
+       y el dibujo no coincidían en los versos con acordes.
+     • Títulos largos: se ajustan al ancho. Páginas 2 y siguientes de un canto:
+       llevan su título en la cabecera.
+     • Los rótulos con letras espaciadas quedan centrados de verdad.
+     • Índice de la portada: con más de 13 cantos se aprieta, no pisa el pie.
+
+   TEMAS (v3.6.15): buildPdf acepta opts.tema, un objeto con sus colores y las
+   funciones que dibujan portada, páginas y cabeceras. Lo prepara el módulo del
+   tema (43-pdf-navidad.js). Sin tema, el PDF es exactamente el de siempre.
 
    ORDEN DE CARGA: 26e (después del parser y las fuentes).
    ============================================================================ */
@@ -71,6 +93,8 @@
       textMuted:    [122, 110, 96],   /* #7A6E60  metadatos               */
       textOnDark:   [245, 240, 220],  /* #F5F0DC  texto sobre oscuro      */
       divider:      [200, 180, 150],  /* separadores sutiles              */
+      chord:        [200, 148, 60],   /* acordes (= accent; un tema lo cambia) */
+      section:      [176, 128, 48],   /* rótulos de sección (= accentDeep) */
       white:        [255, 255, 255]
     },
 
@@ -107,7 +131,10 @@
   const CHAR_REPLACEMENTS = {
     '✦': '\u2022',
     '⚠': '!',
-    '♫': '\u266A',
+    '♫': '',
+    '♪': '',
+    '→': '>',
+    '\uD834\uDD3D': '-',            /* silencio de negra */
     '═': '-',
     '─': '-',
     '✓': '·',
@@ -137,6 +164,34 @@
     return doc.text(sanitizeText(text), x, y, opts || {});
   }
 
+  /* Tema del PDF que se está generando (null = el de siempre). buildPdf es
+     síncrono: lo pone al empezar y lo quita al terminar, pase lo que pase. */
+  let tema = null;
+
+  /* Centrar un rótulo con letras espaciadas. jsPDF cuenta mal el espaciado (en
+     las fuentes estándar no lo cuenta; en Cinzel, con otra unidad) y el texto
+     quedaba hasta 7 mm corrido a la derecha: el ancho se calcula aquí. */
+  function centrado(doc, text, cx, y, espacio) {
+    const limpio = sanitizeText(text);
+    doc.setCharSpace(0);
+    const ancho = doc.getTextWidth(limpio) + (limpio.length - 1) * espacio;
+    doc.setCharSpace(espacio);
+    doc.text(limpio, cx - ancho / 2, y);
+    doc.setCharSpace(0);
+  }
+
+  /* Lo que un tema necesita de aquí para dibujar. */
+  const UTIL = {
+    centrado: centrado,
+    CFG: CFG,
+    limpia: sanitizeText,
+    pon: safeText,
+    fondo: function (doc) { pintaPapel(doc); },
+    relleno: function (doc, c) { setFill(doc, c); },
+    texto: function (doc, c) { setText(doc, c); },
+    trazo: function (doc, c) { setDraw(doc, c); }
+  };
+
   function setFill(doc, rgb) { doc.setFillColor(rgb[0], rgb[1], rgb[2]); }
   function setText(doc, rgb) { doc.setTextColor(rgb[0], rgb[1], rgb[2]); }
   function setDraw(doc, rgb) { doc.setDrawColor(rgb[0], rgb[1], rgb[2]); }
@@ -148,6 +203,11 @@
    * Replicar este matiz en el PDF da continuidad visual.
    */
   function paintPageBackground(doc) {
+    pintaPapel(doc);
+    if (tema) tema.pagina(doc, UTIL);
+  }
+
+  function pintaPapel(doc) {
     setFill(doc, CFG.color.bgPage);
     doc.rect(0, 0, CFG.pageWidth, CFG.pageHeight, 'F');
   }
@@ -190,11 +250,23 @@
    *
    * @param {Array} songs - cantos en orden, con campos:
    *                        cpd, title, moment, body_html, chords_html
-   * @param {Object} opts - { withChords: bool, dateLabel: string }
+   * @param {Object} opts - { withChords: bool, dateLabel: string, tema: Object }
    * @returns {Blob} - blob PDF listo para abrir en el visor del navegador
    */
   function buildPdf(songs, opts) {
     opts = opts || {};
+    const deSiempre = CFG.color;
+    tema = opts.tema || null;
+    if (tema) CFG.color = Object.assign({}, deSiempre, tema.color);
+    try {
+      return construye(songs, opts);
+    } finally {
+      CFG.color = deSiempre;
+      tema = null;
+    }
+  }
+
+  function construye(songs, opts) {
     const withChords = !!opts.withChords;
     const dateLabel  = opts.dateLabel || formatNextSunday();
 
@@ -269,8 +341,10 @@
        hojas enteras en piezas que no tienen letra. Solo aplica a pares
        contiguos en el SetList — si hay 3 instrumentales seguidos, los
        primeros 2 comparten página y el 3ro va solo. */
+    const duenos = [];               /* de qué canto es cada página */
     var i = 0;
     while (i < songs.length) {
+      const desde = doc.internal.getNumberOfPages() + 1;
       var current = songs[i];
       var next = songs[i + 1];
       var pairsInstrumental = current._isInstrumental === true &&
@@ -284,6 +358,7 @@
         i += 2;
       } else {
         drawSong(doc, current, i + 1, songs.length, withChords);
+        for (let p = desde; p <= doc.internal.getNumberOfPages(); p++) duenos[p] = current;
         i += 1;
       }
     }
@@ -293,7 +368,8 @@
     const totalPages = doc.internal.getNumberOfPages();
     for (let p = 2; p <= totalPages; p++) {
       doc.setPage(p);
-      drawPageChrome(doc, p - 1, totalPages - 1);
+      const sigue = duenos[p] && duenos[p] === duenos[p - 1] ? duenos[p].title : '';
+      drawPageChrome(doc, p - 1, totalPages - 1, sigue);
     }
 
     return doc.output('blob');
@@ -304,6 +380,10 @@
      ============================================================ */
 
   function drawCover(doc, songs, dateLabel, withChords, coverImage) {
+    if (tema) {
+      tema.portada(doc, UTIL, { cantos: songs, fecha: dateLabel, conAcordes: withChords });
+      return;
+    }
     const cx = CFG.pageWidth / 2;
 
     /* Fondo beige suave de toda la página */
@@ -347,9 +427,7 @@
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(CFG.font.eyebrow);
     setText(doc, CFG.color.accentBright);
-    doc.setCharSpace(0.5);
-    safeText(doc, 'PARROQUIA DE LA SAGRADA FAMILIA', cx, 38, { align: 'center' });
-    doc.setCharSpace(0);
+    centrado(doc, 'PARROQUIA DE LA SAGRADA FAMILIA', cx, 38, 0.5);
 
     /* "Coro Pacem Deus" en Pinyon Script — la firma visual del coro */
     doc.setScriptFont();
@@ -369,9 +447,7 @@
     doc.setHeaderFont('bold');
     doc.setFontSize(CFG.font.coverTitle);
     setText(doc, CFG.color.textStrong);
-    doc.setCharSpace(2);
-    safeText(doc, 'CANCIONERO', cx, 128, { align: 'center' });
-    doc.setCharSpace(0);
+    centrado(doc, 'CANCIONERO', cx, 128, 2);
 
     /* Subtítulo: edición */
     doc.setFont('times', 'italic');
@@ -393,27 +469,27 @@
     doc.setHeaderFont('bold');
     doc.setFontSize(11);
     setText(doc, CFG.color.accentDeep);
-    doc.setCharSpace(2);
-    safeText(doc, 'ÍNDICE', cx, 174, { align: 'center' });
-    doc.setCharSpace(0);
+    centrado(doc, 'ÍNDICE', cx, 174, 2);
 
     /* Filas del índice */
     let y = 186;
+    const paso = songs.length > 1 ? Math.min(7, (CFG.pageHeight - 27 - y) / (songs.length - 1)) : 7;
+    const k = Math.min(1, paso / 5.2);
     songs.forEach(function (song, idx) {
       const num = String(idx + 1).padStart(2, '0');
 
       doc.setHeaderFont('bold');
-      doc.setFontSize(11);
+      doc.setFontSize(11 * k);
       setText(doc, CFG.color.accent);
       safeText(doc, num, cx - 70, y, { align: 'left' });
 
       doc.setFont('times', 'normal');
-      doc.setFontSize(11);
+      doc.setFontSize(11 * k);
       setText(doc, CFG.color.textBase);
       safeText(doc, song.title, cx - 60, y, { align: 'left' });
 
       doc.setFont('times', 'italic');
-      doc.setFontSize(9);
+      doc.setFontSize(9 * k);
       setText(doc, CFG.color.textMuted);
       /* v3.6.6: si el caller pasó un _slotLabel (ej: "Entrada de la Novia"
          para SetList Bodas), lo preferimos sobre el moment del cancionero
@@ -423,7 +499,7 @@
       var indexLabel = song._slotLabel || song.moment;
       safeText(doc, indexLabel, cx + 70, y, { align: 'right' });
 
-      y += 7;
+      y += paso;
     });
 
     /* Pie de portada — coherente con el footer del resto de páginas */
@@ -452,7 +528,9 @@
      CABECERA Y PIE DE PÁGINAS INTERIORES
      ============================================================ */
 
-  function drawPageChrome(doc, pageNum, total) {
+  function drawPageChrome(doc, pageNum, total, sigue) {
+    if (tema) { tema.marco(doc, UTIL, pageNum, total, sigue); return; }
+
     /* Cabecera */
     setDraw(doc, CFG.color.divider);
     doc.setLineWidth(0.2);
@@ -470,6 +548,13 @@
     setText(doc, CFG.color.textMuted);
     const pageStr = String(pageNum).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
     safeText(doc, pageStr, CFG.pageWidth - CFG.marginX, 9, { align: 'right' });
+
+    if (sigue) {
+      doc.setFont('times', 'italic');
+      doc.setFontSize(8.5);
+      setText(doc, CFG.color.textSoft);
+      safeText(doc, sigue, CFG.pageWidth / 2, 9, { align: 'center' });
+    }
 
     /* Pie */
     const cx = CFG.pageWidth / 2;
@@ -490,6 +575,8 @@
      ============================================================ */
 
   function drawSongHeader(doc, song, number, y) {
+    if (tema) return tema.cabeceraCanto(doc, UTIL, song, number, y);
+
     const cx = CFG.pageWidth / 2;
 
     /* Badge circular dorado con número */
@@ -511,17 +598,26 @@
 
     /* Título en Cinzel UPPERCASE */
     doc.setHeaderFont('bold');
-    doc.setFontSize(CFG.font.titleSize);
+    tituloQueCabe(doc, song.title.toUpperCase(), CFG.font.titleSize, 0.6);
     setText(doc, CFG.color.textStrong);
-    doc.setCharSpace(0.6);
-    safeText(doc, song.title.toUpperCase(), cx, y + 23, { align: 'center' });
-    doc.setCharSpace(0);
+    centrado(doc, song.title.toUpperCase(), cx, y + 23, 0.6);
 
     /* Tag verde litúrgico con momento (o con slot label si fue
        provisto por el caller — ver _slotLabel arriba). */
     drawLiturgicalTag(doc, cx, y + 30, song._slotLabel || song.moment);
 
     return y + 40;
+  }
+
+  /* Deja puesto el mayor tamaño, hasta `max`, con el que el título cabe. */
+  function tituloQueCabe(doc, texto, max, espacio) {
+    const limpio = sanitizeText(texto), ancho = CFG.pageWidth - CFG.marginX * 2;
+    let tam = max;
+    for (; tam > 9; tam -= 0.5) {
+      doc.setFontSize(tam);
+      if (doc.getTextWidth(limpio) + (limpio.length - 1) * espacio <= ancho) break;
+    }
+    doc.setFontSize(tam);
   }
 
   function drawLiturgicalTag(doc, cx, y, label) {
@@ -546,9 +642,7 @@
     doc.roundedRect(cx - tagW / 2, y - tagH + padY, tagW, tagH, 1.4, 1.4, 'F');
 
     setText(doc, CFG.color.white);
-    doc.setCharSpace(charSpacing);
-    safeText(doc, text, cx, y, { align: 'center' });
-    doc.setCharSpace(0);
+    centrado(doc, text, cx, y, charSpacing);
   }
 
   /* ============================================================
@@ -561,11 +655,82 @@
     y = drawSongHeader(doc, song, number, y);
     y += 6;
 
-    if (withChords) {
-      drawSongWithChords(doc, song, y);
-    } else {
-      drawSongLyrics(doc, song, y);
+    conEscala(encaje(doc, song, withChords, y), function () {
+      cuerpo(doc, song, withChords, y);
+    });
+  }
+
+  function cuerpo(doc, song, withChords, y) {
+    return withChords ? drawSongWithChords(doc, song, y) : drawSongLyrics(doc, song, y);
+  }
+
+  /* ============================================================
+     ENCAJE — cuánto achicar la letra de un canto (1 = nada)
+     ============================================================ */
+
+  const ESCALA_MIN = 0.88;          /* 9,9 pt en letras y 8,4 en acordes */
+  const ESCALA_MIN_ANCHO = 0.75;    /* solo para un verso que no cabe a lo ancho */
+  let saltos = 0;                   /* páginas añadidas; lo cuenta pageBreak */
+
+  /* Letra e interlínea a escala mientras dura fn. Sin cambios si e = 1. */
+  function conEscala(e, fn) {
+    const f = CFG.font, s = CFG.space;
+    if (e !== 1) {
+      CFG.font = Object.assign({}, f, { lyricSize: f.lyricSize * e, chordSize: f.chordSize * e, sectionSize: f.sectionSize * Math.max(e, 0.94) });
+      CFG.space = Object.assign({}, s, { lineHeight: s.lineHeight * e, chordLineH: s.chordLineH * e, blockBottom: s.blockBottom * e, sectionMarginT: s.sectionMarginT * e, sectionMarginB: s.sectionMarginB * e });
     }
+    try { return fn(); }
+    finally { CFG.font = f; CFG.space = s; }
+  }
+
+  /* Un doc que no dibuja: para ensayar con las mismas funciones. */
+  const EN_SECO = new Proxy({}, {
+    get: function (_, k) { return k === 'getTextWidth' ? function () { return 0; } : function () { return EN_SECO; }; }
+  });
+
+  function paginasDe(song, withChords, y, e) {
+    const t = tema, antes = saltos;
+    tema = null; saltos = 0;
+    try { conEscala(e, function () { cuerpo(EN_SECO, song, withChords, y); }); return saltos; }
+    finally { tema = t; saltos = antes; }
+  }
+
+  function anchoMayor(doc, song, withChords) {
+    let m = 0;
+    const acordes = withChords ? elementosDe(song) : null;
+    if (acordes) {
+      doc.setFontSize(CFG.font.chordSize);
+      acordes.forEach(function (el) {
+        let antes = 0;
+        if (el.type === 'intro-line') {
+          const r = sanitizeText(rotuloMayusculas(el.label));
+          doc.setHeaderFont('bold');
+          antes = doc.getTextWidth(r) + r.length * 0.5 + 3;
+        } else if (el.type !== 'chord-line' && el.type !== 'lyric-line') return;
+        doc.setFont('courier', 'normal');
+        m = Math.max(m, antes + doc.getTextWidth(sanitizeText(el.text || el.chords)));
+      });
+    } else {
+      doc.setFontSize(CFG.font.lyricSize);
+      window.PDFParser.parseBodyHtml(song.body_html).forEach(function (b) {
+        if (b.type === 'note' || b.type === 'ornament') return;   /* no escalan */
+        const coro = b.type === window.PDFParser.BLOCK_TYPES.CHORUS;
+        doc.setFont('times', coro ? 'bolditalic' : 'normal');
+        b.lines.forEach(function (l) { m = Math.max(m, doc.getTextWidth(sanitizeText(l)) + (coro ? 11 : 2)); });
+      });
+    }
+    return m;
+  }
+
+  function encaje(doc, song, withChords, y) {
+    const util = CFG.pageWidth - CFG.marginX * 2;
+    const ancho = Math.max(ESCALA_MIN_ANCHO, Math.min(1, util / (anchoMayor(doc, song, withChords) || 1)));
+    const base = paginasDe(song, withChords, y, ancho);
+    if (base === 0) return ancho;
+    for (let e = Math.min(ancho, 0.99); e >= ESCALA_MIN - 0.001; e -= 0.01) {
+      if (paginasDe(song, withChords, y, e) < base) return e;
+    }
+    return ancho;
   }
 
   /* ============================================================
@@ -610,6 +775,8 @@
    * después se agrega un aviso "Pieza instrumental" en lugar de letra.
    */
   function drawCompactInstrumentalSong(doc, song, number, y) {
+    if (tema) { tema.instrumental(doc, UTIL, song, number, y); return; }
+
     var cx = CFG.pageWidth / 2;
     var numStr = String(number).padStart(2, '0');
 
@@ -631,11 +798,9 @@
 
     /* Título Cinzel UPPERCASE — más pequeño que en página completa */
     doc.setHeaderFont('bold');
-    doc.setFontSize(CFG.font.titleSize - 2);
+    tituloQueCabe(doc, song.title.toUpperCase(), CFG.font.titleSize - 2, 0.5);
     setText(doc, CFG.color.textStrong);
-    doc.setCharSpace(0.5);
-    safeText(doc, song.title.toUpperCase(), cx, y + 18, { align: 'center' });
-    doc.setCharSpace(0);
+    centrado(doc, song.title.toUpperCase(), cx, y + 18, 0.5);
 
     /* Tag verde con slot label */
     drawLiturgicalTag(doc, cx, y + 25, song._slotLabel || song.moment);
@@ -644,7 +809,7 @@
     doc.setFont('times', 'italic');
     doc.setFontSize(11);
     setText(doc, CFG.color.textMuted);
-    safeText(doc, '\u266B  Pieza instrumental', cx, y + 43, { align: 'center' });
+    safeText(doc, 'Pieza instrumental', cx, y + 43, { align: 'center' });
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
@@ -659,6 +824,8 @@
    * filete dorado de la portada (drawDecorativeRule).
    */
   function drawOrnamentalDivider(doc, y) {
+    if (tema) { tema.divisor(doc, UTIL, y); return; }
+
     var cx = CFG.pageWidth / 2;
 
     /* Filetes laterales dorados con punto central decorativo */
@@ -679,6 +846,7 @@
 
   /* Hacer page-break y devolver la nueva Y. Pinta fondo de la nueva página. */
   function pageBreak(doc) {
+    saltos++;
     doc.addPage();
     paintPageBackground(doc);
     return CFG.marginTop;
@@ -695,6 +863,7 @@
     function estimateBlockHeight(block) {
       if (block.type === 'ornament') return 11;
       if (block.type === 'note')     return 8;
+      if (block.type === 'lp-section') return CFG.space.lineHeight + 1.5;
       const lineH = CFG.space.lineHeight;
       const padding = (block.type === 'chorus') ? 6 : 0;
       return block.lines.length * lineH + padding + CFG.space.blockBottom;
@@ -702,19 +871,43 @@
 
     const MIN_LINES_BEFORE_BREAK = 2; /* mínimo de líneas si partimos un bloque */
 
-    blocks.forEach(function (block) {
+    const hojas = saltos;
+    const hojaEntera = CFG.pageHeight - CFG.marginTop - CFG.marginBottom - 6;
+    let vacia = true;                /* bajo la cabecera, solo notas o rótulos */
+    blocks.forEach(function (block, n) {
       const blockH = estimateBlockHeight(block);
+      const sig = blocks[n + 1];
+
+      /* Un rótulo («Estrofa 1», «Coro») va siempre con lo que sigue: entero si
+         cabe en una hoja; si no, con sus dos primeros versos. */
+      if (block.type === 'lp-section' && sig && !(vacia && saltos === hojas)) {
+        let junto = blockH + estimateBlockHeight(sig);
+        if (junto > hojaEntera) junto = blockH + CFG.space.lineHeight * MIN_LINES_BEFORE_BREAK + 4;
+        if (junto > availableSpace(y)) y = pageBreak(doc);
+      }
       const avail = availableSpace(y);
+
+      /* El ornamento final nunca estrena página: si no cabe, sobra. */
+      if (block.type === 'ornament' && n === blocks.length - 1) {
+        if (avail >= 6) y = drawLyricBlock(doc, block, y);
+        return;
+      }
 
       /* Bloques cortos (ornament, note) o que caben enteros: dibujar normal */
       if (blockH <= avail) {
         y = drawLyricBlock(doc, block, y);
+        /* La caja del coro sube 4 mm: aire para que no pise la nota. */
+        if (block.type === 'note' && sig && sig.type === 'chorus') y += 3;
+        if (block.type !== 'note' && block.type !== 'lp-section') vacia = false;
         return;
       }
 
       /* Bloque NO cabe entero. Decisión:
          - Si cabe entero en una página nueva → saltar página. */
-      if (blockH <= CFG.pageHeight - CFG.marginTop - CFG.marginBottom - 6) {
+      /* ... salvo que la cabecera del canto se quedara sola. */
+      const cabeceraSola = vacia && saltos === hojas;
+      vacia = false;
+      if (!cabeceraSola && blockH <= hojaEntera) {
         y = pageBreak(doc);
         y = drawLyricBlock(doc, block, y);
         return;
@@ -724,6 +917,7 @@
          líneas, manteniendo MIN_LINES_BEFORE_BREAK juntas. */
       y = drawLyricBlockWithSplit(doc, block, y, MIN_LINES_BEFORE_BREAK);
     });
+    return y;
   }
 
   /**
@@ -731,6 +925,11 @@
    */
   function drawLyricBlock(doc, block, y) {
     const PDFParser = window.PDFParser;
+
+    if (block.type === PDFParser.BLOCK_TYPES.ORNAMENT && tema) {
+      tema.ornamento(doc, UTIL, y);
+      return y + 11;
+    }
 
     if (block.type === PDFParser.BLOCK_TYPES.ORNAMENT) {
       doc.setFont('helvetica', 'normal');
@@ -750,6 +949,16 @@
       return y + 8;
     }
 
+    if (block.type === PDFParser.BLOCK_TYPES.LP_SECTION) {
+      doc.setHeaderFont('bold');
+      doc.setFontSize(9);
+      setText(doc, CFG.color.section);
+      doc.setCharSpace(0.6);
+      safeText(doc, block.lines.join(' '), CFG.marginX + 2, y);
+      doc.setCharSpace(0);
+      return y + CFG.space.lineHeight + 1.5;
+    }
+
     const isChorus = (block.type === PDFParser.BLOCK_TYPES.CHORUS);
 
     if (isChorus) {
@@ -759,17 +968,20 @@
       const padLeft = 8;
       const blockH = block.lines.length * CFG.space.lineHeight + padTop + padBot;
 
+      /* La caja empieza 4 mm sobre la línea base: así deja el mismo aire
+         arriba que abajo. Antes el verso siguiente quedaba pegado a ella. */
+      const caja = y - 4;
       setFill(doc, CFG.color.bgCardSoft);
-      doc.rect(CFG.marginX, y - 1, CFG.pageWidth - CFG.marginX * 2, blockH, 'F');
+      doc.rect(CFG.marginX, caja, CFG.pageWidth - CFG.marginX * 2, blockH, 'F');
 
       setFill(doc, CFG.color.accent);
-      doc.rect(CFG.marginX, y - 1, 1.4, blockH, 'F');
+      doc.rect(CFG.marginX, caja, 1.4, blockH, 'F');
 
       doc.setFont('times', 'bolditalic');
       doc.setFontSize(CFG.font.lyricSize);
       setText(doc, CFG.color.textStrong);
 
-      let lineY = y + padTop + 3;
+      let lineY = caja + padTop + CFG.space.lineHeight * 0.72;
       block.lines.forEach(function (line) {
         safeText(doc, line, CFG.marginX + padLeft, lineY);
         lineY += CFG.space.lineHeight;
@@ -778,7 +990,7 @@
       return y + blockH + 3;
     }
 
-    /* Estrofa o LP-Section */
+    /* Estrofa */
     doc.setFont('times', 'normal');
     doc.setFontSize(CFG.font.lyricSize);
     setText(doc, CFG.color.textBase);
@@ -842,19 +1054,24 @@
      MODO CON ACORDES — paginación por SECCIONES
      ============================================================ */
 
+  /* Elementos del canto con acordes, o null si no hay nada que dibujar (sin
+     acordes, o solo el título). */
+  function elementosDe(song) {
+    const els = window.PDFParser.parseChordsHtml(song.chords_html);
+    return els.some(function (el) { return el.type !== 'blank'; }) ? els : null;
+  }
+
   function drawSongWithChords(doc, song, y) {
-    if (!song.chords_html) {
+    const elements = elementosDe(song);
+    if (!elements) {
       doc.setFont('times', 'italic');
       doc.setFontSize(CFG.font.lyricSize);
       setText(doc, CFG.color.textSoft);
       safeText(doc, '(Sin acordes registrados para este canto.)',
                CFG.marginX, y);
       y += 6;
-      drawSongLyrics(doc, song, y);
-      return;
+      return drawSongLyrics(doc, song, y);
     }
-
-    const elements = window.PDFParser.parseChordsHtml(song.chords_html);
 
     /* Agrupar elementos en SECCIONES atómicas:
        cada sección es {label, items[]}. label puede ser null (preludio
@@ -868,10 +1085,68 @@
     const MIN_PAIRS_AFTER_LABEL = 2; /* tras "ESTROFA 1" deben caber ≥ 2 pares */
     const MIN_PAIRS_PER_BREAK   = 2; /* nunca dejar 1 par solo en una página  */
 
-    sections.forEach(function (section) {
+    const hojas = saltos;
+    let vacia = true;                /* aún no hay nada bajo la cabecera */
+    sections.forEach(function (section, n) {
+      /* Un rótulo sin contenido propio («INTERLUDIO Y MODULACIÓN») acompaña a
+         la sección que sigue: no se queda solo al final de la página. */
+      if (section.label && sinContenido(section) && !(vacia && saltos === hojas)) {
+        let k = n, junto = 0;
+        while (k < sections.length && sinContenido(sections[k])) junto += altoSeccion(sections[k++]);
+        const sigue = sections[k];
+        if (sigue) {
+          const entera = junto + altoSeccion(sigue);
+          if (entera > availableSpace(y) &&
+              (entera <= CFG.pageHeight - CFG.marginTop - CFG.marginBottom - 6 ||
+               junto + minimoSeccion(sigue, MIN_PAIRS_AFTER_LABEL) > availableSpace(y))) y = pageBreak(doc);
+        }
+      }
+      const cabeceraSola = vacia && saltos === hojas;
       y = drawChordSection(doc, section, y,
-                           MIN_PAIRS_AFTER_LABEL, MIN_PAIRS_PER_BREAK);
+                           MIN_PAIRS_AFTER_LABEL, MIN_PAIRS_PER_BREAK, cabeceraSola);
+      if (section.items.some(function (el) { return el.type === 'chord-line' || el.type === 'lyric-line'; })) vacia = false;
     });
+    return y;
+  }
+
+  function sinContenido(section) {
+    return section.items.every(function (el) { return el.type === 'blank'; });
+  }
+
+  function altoRotulo(section) {
+    return section.label ? (CFG.space.sectionMarginT + CFG.space.sectionMarginB + 4) : 0;
+  }
+
+  /* Cuántos elementos hay sin contar los renglones en blanco del final, que
+     separan de lo que sigue pero no necesitan sitio. */
+  function utiles(items) {
+    let n = items.length;
+    while (n && items[n - 1].type === 'blank') n--;
+    return n;
+  }
+
+  function altoSeccion(section) {
+    return altoRotulo(section) + estimateChordItemsHeight(section.items.slice(0, utiles(section.items)));
+  }
+
+  /* Rótulo y sus `pares` primeros versos con acordes. */
+  function minimoSeccion(section, pares) {
+    const it = section.items, fin = utiles(it);
+    let k = 0, versos = 0;
+    while (k < fin && versos < pares) {
+      const g = couplingGroupSize(it, k);
+      if (it[k].type === 'chord-line' || it[k].type === 'lyric-line') versos++;
+      k += g;
+    }
+    return altoRotulo(section) + estimateChordItemsHeight(it.slice(0, k));
+  }
+
+  /* Mayúsculas para un rótulo, sin tocar los acordes que nombre: «ESTROFA 2
+     (REb)» y no «(REB)»; en la notación de la casa «Lam» y «LAM» no son igual. */
+  function rotuloMayusculas(t) {
+    return t.split(/([\s()\/,:;.>-]+)/).map(function (p) {
+      return /^(DO|RE|MI|FA|SOL|LA|SI)b\d*$/.test(p) || /^(Do|Re|Mi|Fa|Sol|La|Si)[#b]?m\d*$/.test(p) ? p : p.toUpperCase();
+    }).join('');
   }
 
   /**
@@ -912,11 +1187,10 @@
    *  3) Si la sección es más grande que una página → partir, manteniendo
    *     siempre MIN_PAIRS_PER_BREAK pares chord+lyric juntos a cada lado.
    */
-  function drawChordSection(doc, section, y, minPairsAfterLabel, minPairsPerBreak) {
+  function drawChordSection(doc, section, y, minPairsAfterLabel, minPairsPerBreak, cabeceraSola) {
+    if (cabeceraSola === undefined) cabeceraSola = false;
     /* Calcular altura total de la sección */
-    const labelH = section.label ? (CFG.space.sectionMarginT + CFG.space.sectionMarginB + 4) : 0;
-    const itemsH = estimateChordItemsHeight(section.items);
-    const totalH = labelH + itemsH;
+    const totalH = altoSeccion(section);
 
     /* Determinar si cabe en la página actual */
     if (totalH <= availableSpace(y)) {
@@ -928,7 +1202,7 @@
 
     /* No cabe entera. Verificar si la podemos meter completa en página nueva. */
     const fullPageAvail = CFG.pageHeight - CFG.marginTop - CFG.marginBottom - 6;
-    if (totalH <= fullPageAvail) {
+    if (totalH <= fullPageAvail && !cabeceraSola) {
       /* Cabe en página nueva → saltar */
       y = pageBreak(doc);
       if (section.label) y = drawSectionLabel(doc, section.label, y);
@@ -943,8 +1217,7 @@
 
     /* Asegurar espacio para label + minPairsAfterLabel pares.
        Cada "par" típico = 2 líneas (chord + lyric) = ~ 9-10mm. */
-    const minSpaceForLabelAndMinPairs = labelH +
-      (minPairsAfterLabel * 2 * CFG.space.chordLineH);
+    const minSpaceForLabelAndMinPairs = minimoSeccion(section, minPairsAfterLabel);
 
     if (section.label && availableSpace(y) < minSpaceForLabelAndMinPairs) {
       y = pageBreak(doc);
@@ -960,23 +1233,26 @@
 
   /* Estimar altura de un array de items chord/lyric/note/intro/blank */
   function estimateChordItemsHeight(items) {
-    let h = 0;
-    items.forEach(function (el) {
-      if (el.type === 'blank')             h += 2;
-      else if (el.type === 'note')         h += 6;
-      else if (el.type === 'intro-line')   h += CFG.space.chordLineH + 1;
-      else                                 h += CFG.space.chordLineH;
-    });
-    return h;
+    return items.reduce(function (h, el) { return h + altoItem(el); }, 0);
+  }
+
+  /* Lo que avanza drawChordItem con cada elemento. Única definición. */
+  function altoItem(el) {
+    if (el.type === 'blank')      return 2;
+    if (el.type === 'note')       return 6;
+    if (el.type === 'intro-line') return CFG.space.chordLineH + 1;
+    if (el.type === 'chord-line') return CFG.space.chordLineH;
+    if (el.type === 'lyric-line') return CFG.space.chordLineH + 0.5;
+    return 2;
   }
 
   /* Dibuja la etiqueta de sección (CORO, ESTROFA 1, etc.) */
   function drawSectionLabel(doc, label, y) {
     doc.setHeaderFont('bold');
     doc.setFontSize(CFG.font.sectionSize);
-    setText(doc, CFG.color.accentDeep);
+    setText(doc, CFG.color.section);
     doc.setCharSpace(1.3);
-    const labelUp = label.toUpperCase();
+    const labelUp = rotuloMayusculas(label);
     safeText(doc, labelUp, CFG.marginX, y + CFG.space.sectionMarginT);
     doc.setCharSpace(0);
 
@@ -984,7 +1260,8 @@
     setDraw(doc, CFG.color.accent);
     doc.setLineWidth(0.4);
     doc.setCharSpace(0);
-    const tw = doc.getTextWidth(sanitizeText(labelUp)) + 4;
+    const limpio = sanitizeText(labelUp);
+    const tw = doc.getTextWidth(limpio) + (limpio.length - 1) * 1.3 + 1;
     doc.line(CFG.marginX,
              y + CFG.space.sectionMarginT + 2,
              CFG.marginX + tw,
@@ -1017,9 +1294,18 @@
        una unidad atómica. La regla simple: nunca cortar entre una
        chord-line y la lyric-line inmediatamente siguiente, ni viceversa. */
 
+    /* Dónde empieza el último tramo que debe viajar junto: minPairsPerBreak
+       pares. Si no cabe entero, se salta antes de él y no a su mitad. */
+    const cortes = [];
+    for (let k = 0; k < items.length; k += couplingGroupSize(items, k)) if (items[k].type !== 'blank') cortes.push(k);
+    const cola = cortes.length > minPairsPerBreak ? cortes[cortes.length - minPairsPerBreak] : -1;
+    const fin = utiles(items);
+
     let i = 0;
-    while (i < items.length) {
-      const el = items[i];
+    while (i < fin) {
+      if (i === cola && estimateChordItemsHeight(items.slice(i, fin)) > availableSpace(y)) y = pageBreak(doc);
+      /* Una página nueva no empieza con un renglón en blanco. */
+      if (items[i].type === 'blank' && y === CFG.marginTop) { i++; continue; }
 
       /* Espacio que ocupa el item actual + posiblemente el siguiente
          (si están "atados" — chord seguido de lyric o viceversa) */
@@ -1039,7 +1325,7 @@
       i += groupSize;
     }
 
-    return y;
+    return y + estimateChordItemsHeight(items.slice(fin));
   }
 
   /**
@@ -1064,15 +1350,7 @@
   }
 
   function computeGroupHeight(items, idx, size) {
-    let h = 0;
-    for (let k = 0; k < size; k++) {
-      const el = items[idx + k];
-      if (el.type === 'blank')           h += 2;
-      else if (el.type === 'note')       h += 6;
-      else if (el.type === 'intro-line') h += CFG.space.chordLineH + 1;
-      else                               h += CFG.space.chordLineH;
-    }
-    return h;
+    return estimateChordItemsHeight(items.slice(idx, idx + size));
   }
 
   /* Dibuja UN solo item (sin paginación — debe haber sido validado antes) */
@@ -1085,7 +1363,7 @@
       doc.setFont('times', 'italic');
       doc.setFontSize(CFG.font.noteSize);
       setText(doc, CFG.color.textSoft);
-      safeText(doc, el.text, CFG.marginX, y + 3);
+      safeText(doc, el.text, CFG.marginX, y + 1.5);
       return y + 6;
     }
 
@@ -1096,7 +1374,7 @@
       doc.setFontSize(CFG.font.chordSize);
       setText(doc, CFG.color.accentDeep);
       doc.setCharSpace(0.5);
-      const labelText = el.label.toUpperCase();
+      const labelText = rotuloMayusculas(el.label);
       safeText(doc, labelText, CFG.marginX, y);
       /* Calcular ancho del label (jsPDF ignora char-spacing en getTextWidth) */
       const baseW = doc.getTextWidth(sanitizeText(labelText));
@@ -1106,7 +1384,7 @@
 
       /* Acordes después del label */
       doc.setFont('courier', 'bold');
-      setText(doc, CFG.color.accent);
+      setText(doc, CFG.color.chord);
       safeText(doc, el.chords, CFG.marginX + labelWidth + 3, y);
 
       return y + CFG.space.chordLineH + 1;
@@ -1115,7 +1393,7 @@
     if (el.type === 'chord-line') {
       doc.setFont('courier', 'bold');
       doc.setFontSize(CFG.font.chordSize);
-      setText(doc, CFG.color.accent);
+      setText(doc, CFG.color.chord);
       safeText(doc, el.text, CFG.marginX, y);
       return y + CFG.space.chordLineH;
     }

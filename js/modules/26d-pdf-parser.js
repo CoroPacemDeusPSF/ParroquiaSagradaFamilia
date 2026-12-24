@@ -6,7 +6,7 @@
  *   @brief      Parser semántico de body_html y chords_html para el generador PDF
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.12r5
+ *   @version    v3.6.15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -66,7 +66,8 @@
 
       let lines = [];
       if (type === BLOCK_TYPES.ORNAMENT || type === BLOCK_TYPES.NOTE) {
-        lines = [node.textContent.trim()];
+        /* Sin los signos «⚠» y «* … *», que son para la web. */
+        lines = [node.textContent.trim().replace(/^[⚠*\s]+|[*\s]+$/g, '')];
       } else {
         const paragraphs = node.querySelectorAll('p');
         if (paragraphs.length > 0) {
@@ -99,9 +100,33 @@
    * Devolvemos elementos con type ∈ {'header', 'section', 'note',
    * 'chord-line', 'lyric-line', 'blank'}.
    */
+  /* v3.6.15: texto sin etiquetas ni entidades. Los acordes se leen como texto,
+     no como HTML: «T&uacute;» o «<i>…</i>» salían tal cual en el PDF. */
+  const DECODIFICA = document.createElement('textarea');
+  function limpio(t) {
+    t = t.replace(/<\/?[a-z][^>]*>/gi, '');
+    if (t.indexOf('&') === -1) return t;
+    DECODIFICA.innerHTML = t;
+    return DECODIFICA.value;
+  }
+
   function parseChordsHtml(html) {
     if (!html) return [];
 
+    /* «<b class="chord-title">» (lo que deja el decorador en algún canto
+       guardado) vale lo mismo que «<b>». */
+    html = html.replace(/<b\s[^>]*>/g, '<b>');
+
+    const elements = analiza(html);
+    elements.forEach(function (el) {
+      ['text', 'label', 'chords'].forEach(function (k) { if (el[k]) el[k] = limpio(el[k]); });
+      /* «⚠ TONALIDAD: Sim» y «* Capo +3 *»: los signos son para la web. */
+      if (el.type === 'note') el.text = el.text.replace(/^[⚠*\s]+|[*\s]+$/g, '');
+    });
+    return elements;
+  }
+
+  function analiza(html) {
     const elements = [];
 
     /* 1) Reemplazar <span class="chord">X</span> por solo "X" preservando

@@ -6,7 +6,7 @@
  *   @brief      Compone la ilustración del domingo para la portada del PDF
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.7r30
+ *   @version    v3.6.15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -118,7 +118,7 @@
    * Por bisección: la luminancia no es lineal en el canal, así que no hay
    * despeje algebraico directo.
    */
-  function alfaNecesario(p90) {
+  function alfaNecesario(p90, VERDE, ORO, ALFA_MIN) {
     var lOro  = luminancia(ORO[0], ORO[1], ORO[2]);
     var lTope = (lOro + 0.05) / OBJETIVO - 0.05;
 
@@ -137,8 +137,8 @@
 
   /* ── Composición ───────────────────────────────────────────────────────── */
 
-  function verde(a) {
-    return 'rgba(' + VERDE[0] + ',' + VERDE[1] + ',' + VERDE[2] + ',' + a + ')';
+  function tinta(c, a) {
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
   }
 
   /** Dibuja la imagen cubriendo la banda, recortada como object-fit: cover. */
@@ -164,7 +164,8 @@
    * el borde superior y cerrando al pie para que el corte contra el beige de
    * la página quede limpio y no se vea un canto de foto.
    */
-  function pintaVelo(ctx, a) {
+  function pintaVelo(ctx, a, color) {
+    var verde = function (x) { return tinta(color, x); };
     var pie = Math.min(0.97, a + (1 - a) * 0.75);
     var g = ctx.createLinearGradient(0, 0, 0, PX_H);
     g.addColorStop(0.00, verde(a * 0.92));
@@ -198,11 +199,17 @@
    * Compone la ilustración del domingo indicado.
    *
    * @param   {string}  clave  'AAAA-MM-DD'
+   * @param   {Object}  [op]   para un tema (v3.6.15): velo y texto, sus colores
+   *                           [r,g,b] en lugar del verde y el dorado; minimo,
+   *                           la opacidad mínima del velo; y
+   *                           decora(ctx, w, h), que dibuja encima del velo.
    * @returns {Promise<{dataUrl:string, alfa:number, clave:string}|null>}
    *          null si la semana no tiene ilustración o el navegador no puede
    *          leer el canvas. Nunca rechaza: faltar no es un error.
    */
-  function build(clave) {
+  function build(clave, op) {
+    op = op || {};
+    var velo = op.velo || VERDE, texto = op.texto || ORO;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(clave || '')) return Promise.resolve(null);
 
     return cargaImagen(IMG_DIR + clave + '-desktop.webp')
@@ -214,12 +221,13 @@
 
         /* Verde debajo: si la ilustración trae transparencia, el hueco queda
            del color de la portada y no en blanco. */
-        ctx.fillStyle = verde(1);
+        ctx.fillStyle = tinta(velo, 1);
         ctx.fillRect(0, 0, PX_W, PX_H);
         pintaCubriendo(ctx, img);
 
-        var alfa = alfaNecesario(colorP90(ctx));
-        pintaVelo(ctx, alfa);
+        var alfa = alfaNecesario(colorP90(ctx), velo, texto, op.minimo || ALFA_MIN);
+        pintaVelo(ctx, alfa, velo);
+        if (op.decora) op.decora(ctx, PX_W, PX_H);
 
         return {
           dataUrl: lienzo.toDataURL('image/jpeg', CALIDAD),

@@ -5,7 +5,7 @@
  *   @file       js/modules/41-navidad-adornos.js
  *   @brief      Adornos y partículas del tema de Navidad: «Noche de Belén»
  *   @project    Cancionero Dominical
- *   @version    v3.6.13r17
+ *   @version    v3.6.15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -507,6 +507,9 @@
       montado = false;
     }
   };
+
+  /* El mismo dibujo, para el PDF del SetList (módulo 43). */
+  window.PDNavidadAdornos.belen = belen;
 
   /* ── Partículas: el cielo de la página ─────────────────────────────────────
      El cielo que acompaña todo el cancionero. La mayoría de sus estrellas

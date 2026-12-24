@@ -6,7 +6,7 @@
  *   @brief      Orquestación: genera PDF vectorial del SetList y lo abre en el visor
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8r7
+ *   @version    v3.6.15
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -62,7 +62,61 @@
     });
   }
 
-  function openDialog()  { setDestination(destination); dialogOverlay.classList.add('open'); }
+  /* v3.6.15 — TEMA DE TEMPORADA. Si el cancionero lleva puesto el tema de
+     Navidad, el PDF también. Manda lo mismo que en pantalla: la temporada y el
+     interruptor «Ambiente navideño» (PDNavidad.estado, módulo 40). El módulo 43
+     se descarga aquí, solo en temporada, y se empieza a preparar al abrir el
+     diálogo para que el PDF no tarde más. Si algo falla, sale el PDF de siempre. */
+  var pedido43 = null;
+
+  function carga43() {
+    if (window.PDFNavidad) return Promise.resolve();
+    if (!pedido43) {
+      pedido43 = new Promise(function (ok, mal) {
+        var s = document.createElement('script');
+        s.src = '../js/modules/43-pdf-navidad.js?v=3.6.15';
+        var falla = function () {
+          clearTimeout(reloj);
+          pedido43 = null;
+          if (s.parentNode) s.parentNode.removeChild(s);
+          mal(new Error('no se pudo descargar el tema'));
+        };
+        /* Con red mala la descarga puede quedarse colgada sin dar error. */
+        var reloj = setTimeout(falla, 6000);
+        s.onload = function () { clearTimeout(reloj); ok(); };
+        s.onerror = falla;
+        document.head.appendChild(s);
+      });
+    }
+    return pedido43;
+  }
+
+  function temaVigente() {
+    var e = window.PDNavidad && window.PDNavidad.estado();
+    if (!e || !e.activo || !window.PDFBuilder) return Promise.resolve(null);
+    return carga43().then(function () {
+      return window.PDFNavidad.preparar(window.PDFBuilder.nextSundayKey());
+    }).catch(function (err) {
+      console.warn('[SetListPDF] Sin tema de Navidad en el PDF:', err.message);
+      return null;
+    });
+  }
+
+  /* Lo preparado al abrir el diálogo vale mientras no cambien el domingo ni el
+     interruptor (un celular dormido puede despertar en lunes). */
+  var temaListo = null, temaClave = '';
+
+  function claveTema() {
+    var e = window.PDNavidad && window.PDNavidad.estado();
+    return (e && e.activo ? 'navidad ' : '') + (window.PDFBuilder ? window.PDFBuilder.nextSundayKey() : '');
+  }
+
+  function openDialog()  {
+    setDestination(destination);
+    temaClave = claveTema();
+    temaListo = temaVigente();
+    dialogOverlay.classList.add('open');
+  }
   function closeDialog() { dialogOverlay.classList.remove('open'); }
 
   /* Cerrar al hacer click fuera del diálogo (sobre el overlay). */
@@ -432,16 +486,30 @@
          Si la semana no tiene ilustración, build devuelve null y la portada
          sale como siempre. Por eso no hace falta rama de error aquí. */
       var clave = window.PDFBuilder.nextSundayKey();
-      var portada = (window.PDFCoverImage && clave)
-        ? window.PDFCoverImage.build(clave)
-        : Promise.resolve(null);
+      function portada() {
+        return (window.PDFCoverImage && clave)
+          ? window.PDFCoverImage.build(clave)
+          : Promise.resolve(null);
+      }
 
-      return portada.then(function (coverImage) {
-        var blob = window.PDFBuilder.buildPdf(songs, {
+      function construye(coverImage, tema) {
+        return window.PDFBuilder.buildPdf(songs, {
           withChords: withChords,
           dateLabel:  window.PDFBuilder.formatNextSunday(),
-          coverImage: coverImage
+          coverImage: coverImage,
+          tema:       tema
         });
+      }
+
+      /* Con tema, la portada la trae el tema. Si el tema fallara al dibujar,
+         se rehace sin él: un adorno nunca deja al coro sin su PDF. */
+      return (temaListo && temaClave === claveTema() ? temaListo : temaVigente()).then(function (tema) {
+        if (tema) {
+          try { return construye(null, tema); }
+          catch (e) { console.error('[SetListPDF] Falló el tema; PDF sin adornos:', e); }
+        }
+        return portada().then(function (coverImage) { return construye(coverImage, null); });
+      }).then(function (blob) {
 
         hideLoading();
 
