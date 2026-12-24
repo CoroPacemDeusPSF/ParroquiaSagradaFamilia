@@ -4,7 +4,12 @@ Genera una pagina de enlace por canto, para que al compartirlo la vista previa
 diga de que canto se trata.
 
   @file     scripts/generar-enlaces-cantos.py
-  @version  v3.6.9r1
+  @version  v3.6.14
+
+  v3.6.14: la vista previa sigue el tema vigente del cancionero (Navidad, o el
+  verde de todo el ano). La fecha es la de Lima y los rangos salen del modulo
+  del tema: no hay una lista mas que mantener. El momento de los cantos de
+  Navidad lleva ahora el suyo («Navidad · Salida»), como en la ficha.
 
   v3.6.9r1: cada canto tiene ademas su propia imagen de vista previa
   (c/img/cpd-XXX.jpg) con el titulo al estilo de su ficha, en lugar de la
@@ -35,11 +40,14 @@ genericas de dominical.html, que es justo lo que se quiere evitar.
 Nadie a mano. El workflow .github/workflows/enlaces-cantos.yml lo ejecuta en
 GitHub cada vez que llega a main un cambio en data/songs.json (o en este
 guion), y si las paginas cambian las sube el mismo. Asi un canto nuevo tiene
-su vista previa aunque nadie se acuerde de este archivo.
+su vista previa aunque nadie se acuerde de este archivo. En los meses en que
+cambia el tema corre ademas cada madrugada: el dia que empieza o termina
+rehace las imagenes; los demas no encuentra nada que cambiar.
 
 Correrlo en local solo hace falta para probar:
 
     python scripts/generar-enlaces-cantos.py
+    python scripts/generar-enlaces-cantos.py --fecha 2027-01-11   (simula ese dia)
 
 Reescribe todas las paginas (es idempotente) y avisa de las que sobran si un
 canto dejara de existir; no borra nada por su cuenta.
@@ -48,12 +56,14 @@ Si alguien comparte un canto cuya pagina aun no existe (el minuto que tarda
 el workflow, o si fallara), 404.html lo detecta y lleva igual al canto: el
 enlace nunca se rompe, solo la vista previa saldria generica.
 """
+import datetime
 import html
 import io
 import json
 import hashlib
 import os
 import re
+import sys
 
 import imagen_canto  # scripts/imagen_canto.py — la imagen de vista previa (v3.6.9r1)
 
@@ -67,7 +77,29 @@ LARGO_MAX = 150  # las vistas previas cortan la descripcion hacia aqui
 
 # Subir este numero si cambia el diseno de la imagen: entra en el ?v= de
 # og:image, y una URL nueva obliga a WhatsApp y compania a bajarla otra vez.
-DISENO_IMAGEN = "2"   # 2 (v3.6.9r2): el momento pasa a EB Garamond cursiva
+DISENO_IMAGEN = "3"   # 3 (v3.6.14): temas, y margenes a salvo del recorte de WhatsApp
+
+# Temas de temporada: nombre en imagen_canto.TEMAS y modulo que dice, en su
+# lista RANGOS, desde que dia y hasta cual esta activo. Fuera de ellos, «base».
+TEMAS_CON_FECHA = [("navidad", os.path.join(RAIZ, "js", "modules", "40-navidad.js"))]
+
+
+def hoy_en_lima():
+    """AAAA-MM-DD en Lima (UTC-5 todo el ano): GitHub corre en UTC."""
+    lima = datetime.timezone(datetime.timedelta(hours=-5))
+    return datetime.datetime.now(lima).strftime("%Y-%m-%d")
+
+
+def tema_vigente(fecha):
+    for tema, modulo in TEMAS_CON_FECHA:
+        with io.open(modulo, encoding="utf-8") as f:
+            m = re.search(r"\bRANGOS\s*=\s*(\[\[.*?\]\]);", f.read(), re.S)
+        rangos = re.findall(r"'(\d{4}-\d\d-\d\d)'\s*,\s*'(\d{4}-\d\d-\d\d)'", m.group(1)) if m else []
+        if not rangos:
+            raise SystemExit("No encuentro las fechas del tema «%s» (RANGOS) en %s" % (tema, modulo))
+        if any(desde <= fecha <= hasta for desde, hasta in rangos):
+            return tema
+    return "base"
 
 
 def texto_plano(fragmento):
@@ -93,12 +125,14 @@ def primeras_lineas(body_html, cuantas=2):
     return lineas[:cuantas]
 
 
-def momento_legible(moment):
-    return moment.replace("✦", "").strip()
+def momento_legible(canto):
+    """«Ofertorio», o «Navidad · Ofertorio» si la seccion se divide en momentos."""
+    partes = [canto["moment"], canto.get("submoment")]
+    return " · ".join(p.replace("✦", "").strip() for p in partes if p)
 
 
 def descripcion(canto):
-    momento = momento_legible(canto["moment"])
+    momento = momento_legible(canto)
     versos = primeras_lineas(canto.get("body_html", ""))
     cierre = "Cancionero del Coro Pacem Deus"
     if not versos:
@@ -141,12 +175,12 @@ PLANTILLA = """<!DOCTYPE html>
 <link rel="canonical" href="{url}">
 <script>location.replace({destino_js});</script>
 <style>
-  html, body {{ margin: 0; height: 100%; background: #0E1A0C; color: #CFE4BC;
+  html, body {{ margin: 0; height: 100%; background: {pag_fondo}; color: {pag_texto};
     font-family: Georgia, 'Times New Roman', serif; }}
   main {{ min-height: 100%; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; padding: 0 1.5rem; }}
   p {{ margin: .4rem 0; }}
-  a {{ color: #86BC63; }}
+  a {{ color: {pag_enlace}; }}
 </style>
 </head>
 <body>
@@ -160,15 +194,16 @@ PLANTILLA = """<!DOCTYPE html>
 """
 
 
-def escribir_imagen(canto):
+def escribir_imagen(canto, tema):
     """Escribe c/img/cpd-XXX.jpg y devuelve su URL publica con ?v=.
 
     Solo reescribe el archivo si los bytes cambian: Pillow genera el mismo
-    JPEG para el mismo titulo y momento, asi que un canto que no cambio no
-    produce diferencias en git.
+    JPEG para el mismo titulo, momento y tema, asi que un canto que no cambio
+    no produce diferencias en git. Y al volver a un tema ya usado, git
+    reconoce los mismos bytes y el repositorio no engorda otra vez.
     """
-    momento = momento_legible(canto["moment"])
-    datos = imagen_canto.imagen(canto["title"], momento)
+    momento = momento_legible(canto)
+    datos = imagen_canto.imagen(canto["title"], momento, tema)
     ruta = os.path.join(SALIDA_IMG, canto["cpd"] + ".jpg")
     previo = None
     if os.path.exists(ruta):
@@ -177,27 +212,37 @@ def escribir_imagen(canto):
     if previo != datos:
         with open(ruta, "wb") as f:
             f.write(datos)
-    firma = hashlib.sha1(("%s|%s|%s" % (DISENO_IMAGEN, canto["title"], momento))
+    firma = hashlib.sha1(("%s|%s|%s|%s" % (DISENO_IMAGEN, tema, canto["title"], momento))
                          .encode("utf-8")).hexdigest()[:8]
     return "%s/c/img/%s.jpg?v=%s" % (SITIO, canto["cpd"], firma)
 
 
-def pagina(canto, url_imagen):
+def pagina(canto, url_imagen, tema):
     cpd, did = canto["cpd"], canto["did"]
     titulo = html.escape(canto["title"], quote=True)
     destino = "../cancioneros/dominical.html#" + did
+    fondo, texto, enlace = imagen_canto.TEMAS[tema]["pagina"]
     return PLANTILLA.format(
+        pag_fondo=fondo,
+        pag_texto=texto,
+        pag_enlace=enlace,
         titulo=titulo,
         desc=html.escape(descripcion(canto), quote=True),
         url="%s/c/%s.html" % (SITIO, cpd),
         imagen=html.escape(url_imagen, quote=True),
         destino=html.escape(destino, quote=True),
         destino_js=json.dumps(destino),
-        momento=html.escape(momento_legible(canto["moment"]), quote=True),
+        momento=html.escape(momento_legible(canto), quote=True),
     )
 
 
 def main():
+    fecha = hoy_en_lima()
+    if "--fecha" in sys.argv:
+        fecha = sys.argv[sys.argv.index("--fecha") + 1]
+        datetime.date.fromisoformat(fecha)      # una fecha mal escrita se dice aqui
+    tema = tema_vigente(fecha)
+    print("Tema del %s: %s" % (fecha, tema))
     with io.open(SONGS, encoding="utf-8") as f:
         cantos = json.load(f)
     os.makedirs(SALIDA_IMG, exist_ok=True)
@@ -206,9 +251,9 @@ def main():
     for canto in cantos:
         nombre = canto["cpd"] + ".html"
         esperados.add(nombre)
-        url_imagen = escribir_imagen(canto)
+        url_imagen = escribir_imagen(canto, tema)
         with io.open(os.path.join(SALIDA, nombre), "w", encoding="utf-8", newline="\n") as f:
-            f.write(pagina(canto, url_imagen))
+            f.write(pagina(canto, url_imagen, tema))
 
     sobran = sorted(n for n in os.listdir(SALIDA) if n.endswith(".html") and n not in esperados)
     sobran += sorted("img/" + n for n in os.listdir(SALIDA_IMG)

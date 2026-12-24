@@ -15,6 +15,13 @@
 #   Desde v3.6.9r1 genera también c/img/cpd-XXX.jpg, la imagen de la vista
 #   previa con el título del canto (scripts/imagen_canto.py).
 #
+#   Desde v3.6.14 la vista previa lleva el tema vigente (Navidad o el verde de
+#   todo el año). Por eso corre además cada madrugada de noviembre a enero: el
+#   día en que el tema empieza o termina, rehace y sube las imágenes; los demás
+#   días no encuentra cambios y no sube nada. Las fechas salen del módulo del
+#   tema (js/modules/40-navidad.js). Un tema nuevo en otros meses: añadirlos
+#   al cron.
+#
 #   CONSECUENCIA PARA QUIEN TRABAJA EN LOCAL
 #   Tras subir un cambio de songs.json, main recibe un commit más del bot.
 #   Antes del siguiente push: git pull --rebase.
@@ -37,7 +44,10 @@ on:
       - 'scripts/imagen_canto.py'
       - 'js/modules/26b-cinzel-font.js'     # de aquí sale Cinzel para la imagen
       - 'scripts/fuentes/**'                # y de aquí EB Garamond cursiva
+      - 'js/modules/40-navidad.js'          # y de aquí las fechas del tema
       - '.github/workflows/enlaces-cantos.yml'
+  schedule:
+    - cron: '10 5 * 1,11,12 *'              # 00:10 en Lima (UTC-5)
   workflow_dispatch:
 
 permissions:
@@ -80,7 +90,7 @@ jobs:
             echo "Las páginas ya estaban al día. Nada que subir."
             exit 0
           fi
-          git commit -m "Enlaces de cantos regenerados desde data/songs.json [automático]"
+          git commit -m "Vistas previas de los cantos regeneradas [automático]"
           # Si mientras tanto llegó otro push a main, el rebase lo incorpora.
           git pull --rebase origin main
           git push origin HEAD:main
