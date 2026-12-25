@@ -6,7 +6,7 @@
  *   @brief      Paginación horizontal de acordes en fullscreen + pinch zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.2.46r20
+ *   @version    v3.6.17
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -399,6 +399,7 @@
     function applyFs(fs) {
       currentFs = fs;
       wrapper.style.setProperty('--cf-fs', fs.toFixed(3) + 'rem');
+      if (block._cfLineas) { pideRecolocar(block); return; }
       // Tras el reflow del browser, recalcular UI (numPages cambia)
       requestAnimationFrame(function () {
         requestAnimationFrame(function () { updateUI(block); });
@@ -463,6 +464,7 @@
     function applyFs(fs) {
       currentFs = Math.min(PINCH_FS_MAX, Math.max(PINCH_FS_MIN, fs));
       wrapper.style.setProperty('--cf-fs', currentFs.toFixed(3) + 'rem');
+      if (block._cfLineas) { pideRecolocar(block); return; }
       requestAnimationFrame(function () {
         requestAnimationFrame(function () { updateUI(block); });
       });
@@ -497,6 +499,7 @@
     var ro = new ResizeObserver(function () {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(function () {
+        if (block._cfLineas) { pideRecolocar(block); return; }
         var w = block.clientWidth || window.innerWidth;
         var newCols = pickCols(w);
         var current = parseInt(wrapper.style.getPropertyValue('--cf-cols'), 10);
@@ -601,6 +604,272 @@
   }
 
   // ────────────────────────────────────────────────────────────
+  // PC: COLUMNAS A LA MEDIDA DEL TEXTO (v3.6.17)
+  // ────────────────────────────────────────────────────────────
+  // Antes el número de columnas salía solo del ancho de la pantalla (3 iguales
+  // desde 1200 px) y no del tamaño de la letra: al hacer zoom el texto crecía,
+  // la columna no, y como los versos no se parten (white-space: pre) se
+  // montaban unos sobre otros aunque sobrara pantalla a la derecha.
+  // En PC ya no se usan las columnas de CSS. Se mide cada línea y:
+  //   1. cada columna toma el ancho de SU verso más largo;
+  //   2. en una página entran tantas columnas como quepan de verdad;
+  //   3. un verso va siempre con su fila de acordes, y un rótulo con lo suyo;
+  //   4. si no cuesta una página más, las estrofas no se parten;
+  //   5. un verso más ancho que la pantalla se dobla junto con sus acordes.
+  // Se rehace al cambiar el zoom, la ventana o la tonalidad.
+  // En celular y tableta todo sigue como estaba.
+  function esPC() {
+    return !!window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  }
+
+  /* Trozo [a, b) de una línea, con sus etiquetas (los acordes son <span>). */
+  function trozo(el, a, b) {
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n, p = 0, r = document.createRange(), puesto = false;
+    r.selectNodeContents(el);
+    while ((n = w.nextNode())) {
+      var fin = p + n.data.length;
+      if (!puesto && a < fin) { r.setStart(n, a - p); puesto = true; }
+      if (b <= fin) { r.setEnd(n, b - p); break; }
+      p = fin;
+    }
+    var d = document.createElement('div');
+    if (!puesto) return d;
+    /* Si todo el trozo está dentro de una etiqueta (un rótulo, un acorde solo),
+       cloneContents() devuelve el texto pelado: se le devuelve su envoltura. */
+    var x = r.cloneContents(), n0 = r.commonAncestorContainer;
+    if (n0.nodeType === 3) n0 = n0.parentNode;
+    for (; n0 && n0 !== el; n0 = n0.parentNode) { var e0 = n0.cloneNode(false); e0.appendChild(x); x = e0; }
+    d.appendChild(x);
+    return d;
+  }
+
+  /* Las líneas del canto: { el, texto, acordes, rotulo, inicio (abre sección), pegada (va con la siguiente) }. */
+  function lineasDe(html) {
+    var out = [];
+    splitSections(html).forEach(function (s, seccion) {
+      var caja = document.createElement('div');
+      caja.innerHTML = s.replace(/^[\s\n]+/, '').replace(/[\s\n]+$/, '').replace(/\n[ \t]*\n[\s\n]*/g, '\n');
+      var p = 0, abre = true;
+      caja.textContent.split('\n').forEach(function (t) {
+        if (t.trim()) {
+          var el = trozo(caja, p, p + t.length), b = el.querySelector('b');
+          var ac = !!el.querySelector('.chord');
+          out.push({ el: el, texto: t, acordes: ac, inicio: abre, seccion: seccion,
+                     rotulo: !ac && !!b && b.textContent.trim() === t.trim() });
+          abre = false;
+        }
+        p += t.length + 1;
+      });
+    });
+    /* Las notas («⚠ …», «(…)») se doblan como los rótulos; un verso, nunca. */
+    out.forEach(function (l, i) {
+      var s = out[i + 1];
+      if (!l.acordes && !(s && s.acordes) && /^\s*[⚠(*]/.test(l.texto)) l.rotulo = true;
+    });
+    /* En casi todos los cantos los acordes van DEBAJO de su verso; en unos pocos
+       (cpd-025, 155, 156), encima. Se decide en cada sección: si empieza en
+       acordes, termina en verso y se van alternando, van encima. */
+    var dibujo = {};
+    out.forEach(function (l) { if (!l.rotulo) dibujo[l.seccion] = (dibujo[l.seccion] || '') + (l.acordes ? 'a' : 'v'); });
+    out.forEach(function (l, i) {
+      var s = out[i + 1], encima = /^(av)+$/.test(dibujo[l.seccion] || '');
+      l.pegada = !!s && (l.rotulo || (!s.inicio && !s.rotulo && l.acordes !== s.acordes && l.acordes === encima));
+    });
+    return out;
+  }
+
+  /* Dónde doblar un verso (y su fila de acordes) para que quepa en `max` letras:
+     en un espacio del verso y sin cortar ningún acorde. */
+  function corte(v, c, max) {
+    var i, libre = function (t, k) { return k >= t.length || t.charAt(k) === ' ' || t.charAt(k - 1) === ' '; };
+    for (i = max; i > max * 0.35; i--) if (libre(v, i) && (!c || libre(c, i))) return i;
+    for (i = max; i > 1; i--) if (!c || libre(c, i)) return i;
+    return max;
+  }
+
+  /* Dobla las líneas que no caben ni a pantalla completa. */
+  function dobla(L, max) {
+    var out = [];
+    for (var i = 0; i < L.length; i++) {
+      var a = L[i], b = a.pegada && !a.rotulo ? L[i + 1] : null;      /* la pareja verso-acordes, en el orden que venga */
+      var largo = Math.max(a.texto.length, b ? b.texto.length : 0);
+      if (a.rotulo || largo <= max) { out.push(a); if (b) { out.push(b); i++; } continue; }
+      var arriba = a.texto, abajo = b ? b.texto : '', p = 0, primera = true;
+      var v = b && a.acordes ? abajo : arriba, c = b && a.acordes ? arriba : abajo;
+      while (p < largo) {
+        var tope = max - (primera ? 0 : 2), q = largo - p <= tope ? largo : p + corte(v.slice(p), b ? c.slice(p) : '', tope);
+        var hay1 = arriba.slice(p, q).trim(), hay2 = b && abajo.slice(p, q).trim();
+        if (hay1) out.push({ el: trozo(a.el, p, Math.min(q, arriba.length)), texto: arriba.slice(p, q), acordes: a.acordes, inicio: a.inicio && primera, sangria: !primera, pegada: !!hay2, n: a.n });
+        if (hay2) out.push({ el: trozo(b.el, p, Math.min(q, abajo.length)), texto: abajo.slice(p, q), acordes: b.acordes, inicio: a.inicio && primera && !hay1, sangria: !primera, n: b.n });
+        p = q; primera = false;
+        while (p < largo && (p >= v.length || v.charAt(p) === ' ') && (p >= c.length || c.charAt(p) === ' ')) p++;
+      }
+      if (b) i++;
+    }
+    return out;
+  }
+
+  /* Reparte n líneas en columnas de alto H y las columnas en páginas de ancho W.
+     M[i] = { w, h, aire (separación si no abre columna) }. Devuelve [[ini, fin], ...] por columna. */
+  function columnas(L, M, H, enteras) {
+    var out = [], n = L.length, s = 0;
+    while (s < n) {
+      var alto = 0, e = s, bueno = 0, medio = 0, entero = 0;
+      while (e < n && alto + (e > s ? M[e].aire : 0) + M[e].h <= H + 0.5) {
+        alto += (e > s ? M[e].aire : 0) + M[e].h; e++;
+        if (!L[e - 1].pegada) bueno = e;
+        else if (L[e - 1].rotulo) medio = e;       /* con zoom muy grande, antes soltar el rótulo que el verso de sus acordes */
+        if (e === n || L[e].inicio && !L[e - 1].pegada) entero = e;
+      }
+      if (e < n) { if (enteras && entero > s) e = entero; else if (bueno > s) e = bueno; else if (medio > s) e = medio; }
+      if (e === s) e = s + 1;                       /* una línea más alta que la pantalla */
+      out.push([s, e]); s = e;
+    }
+    return out;
+  }
+
+  function paginas(C, M, W, G) {
+    var P = [], act = null, usado = 0;
+    C.forEach(function (c) {
+      var w = 0; for (var i = c[0]; i < c[1]; i++) w = Math.max(w, M[i].w);
+      if (act && usado + G + w <= W + 0.5) { act.push({ c: c, w: w }); usado += G + w; }
+      else { act = [{ c: c, w: w }]; P.push(act); usado = w; }
+      act.usado = usado;
+    });
+    return P;
+  }
+
+  /* El reparto con menos páginas posible, cuando llenar las columnas de arriba
+     abajo deja una combinación de anchos que no entra. */
+  function apretado(L, M, H, W, G) {
+    var n = L.length, B = [{ p: 1, u: -G, d: -1 }];
+    for (var e = 1; e <= n; e++) {
+      B[e] = null; if (e < n && L[e - 1].pegada) continue;
+      var alto = 0, w = 0;
+      for (var s = e - 1; s >= 0; s--) {
+        alto += M[s].h + (s < e - 1 ? M[s + 1].aire : 0); if (alto > H + 0.5 && s < e - 1) break;
+        w = Math.max(w, M[s].w); if (!B[s]) continue;
+        var k = B[s].u + G + w <= W + 0.5 ? { p: B[s].p, u: B[s].u + G + w, d: s } : { p: B[s].p + 1, u: w, d: s };
+        if (!B[e] || k.p < B[e].p || (k.p === B[e].p && k.u < B[e].u)) B[e] = k;
+      }
+    }
+    if (!B[n]) return null;
+    var out = []; for (var i = n; i > 0; i = B[i].d) out.unshift([B[i].d, i]);
+    return out;
+  }
+
+  var SITIO_FLECHA = 48, SITIO_CONTADOR = 34;   // px
+
+  function recoloca(block) {
+    var pager = block._cfPager, wrapper = block._cfWrapper, F = block._cfLineas;
+    if (!pager || !F || pager.clientWidth < 100) return;
+
+    /* Lo primero que se está viendo, para no perder el sitio al cambiar el zoom. */
+    /* Si la persona no ha cambiado de página desde el último reparto, el sitio es
+       el mismo de entonces: tomarlo otra vez en cada paso de zoom lo hacía
+       retroceder poco a poco hasta la primera página. */
+    var ancla = block._cfAncla || 0;
+    if (block._cfPuesto == null || Math.abs(pager.scrollLeft - block._cfPuesto) > 2) {
+      var antes = parseFloat(wrapper.style.getPropertyValue('--cf-ancho')) || pager.clientWidth;
+      var vista = wrapper.children[Math.min(wrapper.children.length - 1, Math.round(pager.scrollLeft / antes))];
+      var linea = vista && vista.querySelector('.cf-linea');
+      ancla = block._cfAncla = linea ? +linea.dataset.n : 0;
+    }
+
+    /* 1. Todas las líneas en una sola columna, para medirlas. */
+    wrapper.style.setProperty('--cf-ancho', pager.clientWidth + 'px');
+    var pag = document.createElement('div'), col = document.createElement('div');
+    pag.className = 'cf-pagina'; col.className = 'cf-columna'; pag.appendChild(col);
+    wrapper.textContent = ''; wrapper.appendChild(pag);
+    var regla = document.createElement('div'); regla.className = 'chord-fit-pre cf-linea'; regla.textContent = new Array(101).join('0');
+    col.appendChild(regla);
+    var letra = regla.getBoundingClientRect().width / 100, em = parseFloat(getComputedStyle(wrapper).fontSize) || 16;
+    var cs = getComputedStyle(pag), borde = parseFloat(cs.paddingLeft);
+    var W = pager.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var H = pager.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    col.textContent = '';
+
+    F.forEach(function (l, i) { l.n = i; });
+    var L = dobla(F.map(function (l) { return { el: l.el, texto: l.el.textContent, acordes: l.acordes, rotulo: l.rotulo, inicio: l.inicio, pegada: l.pegada, n: l.n }; }), Math.max(8, Math.floor(W / letra)));
+    L.forEach(function (l) {
+      var d = document.createElement('div');
+      d.className = 'chord-fit-pre cf-linea' + (l.sangria ? ' cf-sigue' : '') + (l.rotulo ? ' cf-rotulo' : '');
+      d.dataset.n = l.n;
+      Array.prototype.forEach.call(l.el.childNodes, function (x) { d.appendChild(x.cloneNode(true)); });
+      l.nodo = d; col.appendChild(d);
+    });
+    /* Un rótulo o una nota larga se dobla al ancho de los versos: no ensancha la columna. */
+    var ancho = 26 * letra;
+    L.forEach(function (l) { if (!l.rotulo) ancho = Math.max(ancho, l.nodo.getBoundingClientRect().width); });
+    wrapper.style.setProperty('--cf-verso', Math.min(ancho, W).toFixed(1) + 'px');
+    var M = L.map(function (l) { var r = l.nodo.getBoundingClientRect(); return { w: Math.min(r.width, W), h: r.height, aire: l.inicio ? 1.1 * em : 0 }; });
+
+    /* 2. El reparto: estrofas enteras si no cuestan una página más. */
+    var G = Math.max(20, 1.6 * em), margen = 0;
+    function reparte(W, H) {
+      var P = null;
+      [columnas(L, M, H, true), columnas(L, M, H, false), apretado(L, M, H, W, G)].forEach(function (C) {
+        if (!C) return; var Q = paginas(C, M, W, G); if (!P || Q.length < P.length) P = Q;
+      });
+      return P;
+    }
+    var P = reparte(W, H);
+    /* Con varias páginas salen las flechas y el contador: se les deja sitio para
+       que no tapen acordes, si eso no cuesta otra página. */
+    if (P.length > 1 && M.every(function (m) { return m.w <= W - 2 * SITIO_FLECHA; })) {
+      var P2 = reparte(W - 2 * SITIO_FLECHA, H - SITIO_CONTADOR);
+      if (P2.length === P.length) { P = P2; margen = SITIO_FLECHA; }
+    }
+    var util = W - 2 * margen;
+
+    /* 3. A la pantalla. El ancho que sobra separa un poco las columnas. */
+    var f = document.createDocumentFragment(), destino = 0;
+    P.forEach(function (Q, k) {
+      var hojaEl = document.createElement('div'); hojaEl.className = 'cf-pagina';
+      var hueco = G + (Q.length > 1 ? Math.min(3 * em, (util - Q.usado) / (Q.length - 1)) : 0);
+      if (margen) hojaEl.style.paddingLeft = (borde + margen) + 'px';
+      hojaEl.style.setProperty('--cf-hueco', Math.max(G, hueco).toFixed(1) + 'px');
+      Q.forEach(function (c) {
+        var colEl = document.createElement('div'); colEl.className = 'cf-columna';
+        for (var i = c.c[0]; i < c.c[1]; i++) {
+          if (i > c.c[0] && M[i].aire) L[i].nodo.style.marginTop = M[i].aire.toFixed(1) + 'px';
+          colEl.appendChild(L[i].nodo); if (L[i].n <= ancla) destino = k;
+        }
+        hojaEl.appendChild(colEl);
+      });
+      f.appendChild(hojaEl);
+    });
+    wrapper.textContent = ''; wrapper.appendChild(f);
+    wrapper.style.setProperty('--cf-cols', P[0].length);
+    pager.scrollTo({ left: destino * pager.clientWidth, behavior: 'instant' });
+    block._cfPuesto = pager.scrollLeft;
+    updateUI(block);
+  }
+
+  /* Un solo reparto por fotograma, aunque la rueda mande muchos avisos. */
+  function pideRecolocar(block) {
+    if (!block._cfLineas || block._cfPide) return;
+    block._cfPide = requestAnimationFrame(function () { block._cfPide = 0; recoloca(block); });
+  }
+
+  /* Prepara el modo de PC. Las líneas de origen se quedan dentro del bloque, sin
+     mostrarse, para que el módulo 06 también las transporte. */
+  function preparaPC(block, wrapper, html) {
+    var fuente = document.createElement('div'); fuente.className = 'cf-fuente';
+    var L = lineasDe(html); L.forEach(function (l) { fuente.appendChild(l.el); });
+    block.appendChild(fuente); block._cfLineas = L; block._cfFuente = fuente;
+    wrapper.classList.add('cf-medido');
+    function alPulsar(e) { if (e.target.closest('.transpose-btn, .transpose-reset')) pideRecolocar(block); }
+    block.addEventListener('click', alPulsar);
+    return function () {
+      block.removeEventListener('click', alPulsar);
+      if (block._cfPide) cancelAnimationFrame(block._cfPide);
+      block._cfPide = 0; block._cfLineas = null; block._cfFuente = null; block._cfAncla = 0; block._cfPuesto = null;
+      if (fuente.parentNode) fuente.parentNode.removeChild(fuente);
+    };
+  }
+
+  // ────────────────────────────────────────────────────────────
   // ENTRAR A FULLSCREEN-FIT
   // ────────────────────────────────────────────────────────────
   window.enterChordFit = function (block) {
@@ -611,7 +880,9 @@
     if (!pre) return;
 
     // Construir la jerarquía de DOM
-    var wrapper   = buildWrapper(pre.innerHTML);
+    var pc        = esPC();
+    var wrapper   = pc ? document.createElement('div') : buildWrapper(pre.innerHTML);
+    wrapper.className = 'chord-fit-wrapper';
     var pager     = buildPager(wrapper);
     var hints     = buildHints();
     var indicator = buildPageIndicator();
@@ -636,6 +907,10 @@
     block._cfIndicator = indicator;
     block._cfBaseFs    = FS_DEFAULT;
 
+    // En PC, columnas a la medida del texto (antes de los listeners)
+    var cleanupPC = pc ? preparaPC(block, wrapper, pre.innerHTML) : null;
+    if (pc) recoloca(block);
+
     // Enganchar listeners
     var cleanupPinch  = setupPinch(pager, wrapper, FS_DEFAULT, block);
     var cleanupWheel  = setupWheelZoom(pager, wrapper, FS_DEFAULT, block);
@@ -649,6 +924,7 @@
       cleanupResize();
       cleanupScroll();
       cleanupHints();
+      if (cleanupPC) cleanupPC();
     };
 
     // Calcular UI inicial: doble rAF para que el browser haya hecho layout

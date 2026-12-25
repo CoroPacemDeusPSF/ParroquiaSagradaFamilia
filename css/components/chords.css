@@ -6,7 +6,7 @@
      @brief      Bloque de acordes, transposición, fullscreen y multi-columna
      @author     Renzo Núñez Berdejo
      @project    Cancionero Dominical
-     @version    v3.6.8r8
+     @version    v3.6.17
 
    ──────────────────────────────────────────────────────────────────────────── */
 
@@ -257,6 +257,44 @@ body.wedding-mode  .chords-toggle.open + .chords-refs {
   line-height: 1.32;             /* r17: 1.4 → 1.32 (más texto por col) */
   color:       #e0d0b0;
 }
+
+/* ─── PC: columnas a la medida del texto (módulo 12, v3.6.17) ───
+   Páginas del ancho del pager, una junto a otra; dentro, columnas tan anchas
+   como su verso más largo. El reparto lo calcula el módulo. */
+.chord-fit-wrapper.cf-medido {
+  display:      flex;
+  column-count: auto;
+  gap:          0;
+  width:        max-content;
+  padding:      0;
+}
+.cf-medido .cf-pagina {
+  flex:       0 0 auto;
+  width:      var(--cf-ancho, 100%);   /* el ancho del pager; lo pone el módulo */
+  height:     100%;
+  display:    flex;
+  gap:        var(--cf-hueco, 1.6em);
+  padding:    0.3rem 0.85rem;
+  box-sizing: border-box;
+  overflow:   hidden;
+}
+.cf-medido .cf-columna { flex: 0 0 auto; position: relative; }
+.cf-medido .cf-columna + .cf-columna::before {
+  content:     '';
+  position:    absolute;
+  top:         0;
+  bottom:      0;
+  left:        calc(var(--cf-hueco, 1.6em) / -2);
+  border-left: 1px solid rgba(200, 148, 60, 0.12);
+}
+.cf-medido .cf-linea { display: flow-root; width: max-content; max-width: none; }   /* flow-root: el margen del rótulo cuenta en su alto */
+.cf-medido .cf-rotulo { max-width: var(--cf-verso, 100%); white-space: pre-wrap; }
+.cf-medido .cf-rotulo b.chord-section { margin-bottom: 0.15em !important; }
+.cf-medido .cf-sigue { padding-left: 2ch; }   /* un verso doblado sigue con sangría */
+.cf-fuente { display: none; }
+/* Laptop táctil: al repartir de nuevo se cambian las líneas, y un toque iniciado
+   en una de ellas se perdería a mitad del pellizco. Así el toque es del marco. */
+@media (any-pointer: coarse) { .cf-medido .cf-pagina { pointer-events: none; } }
 
 /* ════════════════════════════════════════════════════════════════════
    ESPACIADO ENTRE SECCIONES — REGLAS r19 (reescritas desde cero)

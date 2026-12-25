@@ -6,7 +6,7 @@
  *   @brief      Botón "Diag" + modo grabación de eventos para fullscreen-fit
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8
+ *   @version    v3.6.17
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -271,6 +271,9 @@
       cssOverflow_y:   cs.overflowY,
       cssTouchAction:  cs.touchAction,
       cssColumnFill:   cs.columnFill,
+
+      /* En PC (módulo 12, v3.6.17) no hay secciones ni columnas de CSS. */
+      pc_columnas_por_pagina: Array.prototype.map.call(wrapper.querySelectorAll('.cf-pagina'), function (p) { return p.children.length; }),
 
       secciones_cantidad:     sections.length,
       primer_marginBottom:    primerMarginBot,
