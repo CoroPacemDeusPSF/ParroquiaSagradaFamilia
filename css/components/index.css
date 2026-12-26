@@ -6,7 +6,7 @@
      @brief      Índice del cancionero (lista de cantos por sección)
      @author     Renzo Núñez Berdejo
      @project    Cancionero Dominical
-     @version    v3.6.13r15
+     @version    v3.6.18
 
    ──────────────────────────────────────────────────────────────────────────── */
 
@@ -208,4 +208,63 @@
   height: 1px;
   background: currentColor;
   opacity: 0.3;
+}
+
+/* ── Índice propio de una sección (Navidad, v3.6.18) ──
+   Va a la entrada de la sección, algo más ancho que la columna de lectura para
+   que en PC quepan dos columnas. Las filas heredan todo de .index-list. */
+.section-index {
+  position: relative;
+  z-index: 2;
+  width: min(60rem, 100vw - 3rem);
+  margin: 1.4rem 0 2.6rem 50%;
+  translate: -50% 0;
+  padding: 1.8rem 2.2rem 1.6rem;
+  box-sizing: border-box;
+  background: var(--theme-index-bg);
+  border: 1px solid var(--theme-moment-rule);
+  scroll-margin-top: 80px;
+}
+.section-index-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3rem 1rem;
+  margin: 0 0 0.9rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-align: center;
+  color: var(--theme-moment-color);
+}
+.section-index-count {
+  font-family: var(--font-elegant);
+  font-size: 1.1rem;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.section-index-list { columns: 2; column-gap: 3rem; }
+.section-index-list li { break-inside: avoid; }
+.section-index-list li.index-submoment-header { break-after: avoid; padding-top: 0.9rem; }
+.section-index-list li.index-submoment-header:first-child { padding-top: 0.2rem; }
+.section-index-all {
+  display: block;
+  width: max-content;
+  margin: 1.3rem auto 0;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--theme-back-link-color);
+}
+.section-index-all::before { content: '↑ '; }
+.section-index-all:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .section-index { width: 100%; margin-left: 0; translate: none; padding: 1.4rem 1.1rem 1.3rem; }
+  .section-index-list { columns: 1; }
 }

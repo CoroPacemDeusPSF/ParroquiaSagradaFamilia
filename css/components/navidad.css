@@ -5,7 +5,7 @@
  *   @file       css/components/navidad.css
  *   @brief      Tema de Navidad del cancionero: «Noche de Belén»
  *   @project    Cancionero Dominical
- *   @version    v3.6.13
+ *   @version    v3.6.18
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -457,6 +457,16 @@ html[data-tiempo="navidad"] :is(.ceremony.dominical .index-list a.yt-play-btn--c
 html[data-tiempo="navidad"] :is(.idx-submoment-link, .ceremony.dominical .index-list a.idx-submoment-link, .submoment-header) { color: var(--nv-luz); }
 html[data-tiempo="navidad"] .index-list a.idx-submoment-link { font-size: 1.2rem; font-weight: 600; }
 html[data-tiempo="navidad"] .idx-submoment-count { color: var(--nv-plata-2); }
+
+/* El índice propio de Navidad: noche azul con filete de oro doble. */
+html[data-tiempo="navidad"] .section-index {
+  background: linear-gradient(180deg, rgba(31, 49, 96, .62), rgba(16, 26, 58, .72));
+  border-color: rgba(241, 208, 138, .5);
+  outline: 1px solid rgba(241, 208, 138, .22);
+  outline-offset: -6px;
+}
+html[data-tiempo="navidad"] .section-index-title { color: #FBE9BC; }
+html[data-tiempo="navidad"] .section-index-count { color: var(--nv-plata); }
 
 /* La estrella que guía: baja con quien lee por todo el índice. */
 .nv-guia {

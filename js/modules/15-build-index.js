@@ -6,7 +6,7 @@
  *   @brief      Construye el índice dinámicamente desde el DOM (agrupa por sección)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.13r15
+ *   @version    v3.6.18
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -226,6 +226,48 @@
         'cantos en el repertorio' +
         '<span class="counter-divider"><\/span>';
     }
+
+    // 6. Índice propio de las secciones divididas en momentos (hoy, Navidad)
+    sections.forEach(function(section) {
+      if (sectionMap[section]) buildSectionIndex(ol, section, sectionMap[section], sectionData[section]);
+    });
+  }
+
+  // ── Índice de una sección, a la entrada de la sección (v3.6.18) ──
+  // Con casi 200 cantos, dar con los de Navidad dentro del índice general era
+  // difícil. Las filas son copia de las del índice general (mismo número,
+  // acordes, videos y «+»), así que las dos listas no pueden discrepar. Y
+  // «Volver al índice», en los cantos de la sección, lleva a este.
+  function buildSectionIndex(ol, section, sectionId, cards) {
+    var header = document.getElementById(sectionId);
+    var li = ol.querySelector('.index-moment-header[data-section="' + sectionId + '"]');
+    var id = sectionId.replace(/^sec-/, 'indice-');
+    var old = document.getElementById(id);
+    if (old) old.parentNode.removeChild(old);
+    if (!header || !li || !cards[0].querySelector('.song-moment-label[data-submoment]')) return;
+
+    var nav = document.createElement('nav');
+    nav.className = 'section-index';
+    nav.id = id;
+    nav.setAttribute('aria-label', 'Índice de ' + section);
+    nav.innerHTML =
+      '<p class="section-index-title">Índice de ' + section +
+        '<span class="section-index-count">' + cards.length + ' cantos<\/span><\/p>' +
+      '<ol class="index-list section-index-list"><\/ol>' +
+      '<a class="section-index-all" href="#dominical-index">Índice general<\/a>';
+    var list = nav.querySelector('ol');
+    while ((li = li.nextElementSibling) && !li.classList.contains('index-moment-header')) {
+      list.appendChild(li.cloneNode(true));
+    }
+    header.parentNode.insertBefore(nav, header.nextSibling);
+
+    cards.forEach(function(card) {
+      var back = card.previousElementSibling;
+      while (back && !back.classList.contains('back-link')) back = back.previousElementSibling;
+      if (!back) return;
+      back.setAttribute('href', '#' + id);
+      back.textContent = 'Volver al índice de ' + section;
+    });
   }
 
   // ── Ejecutar al cargar el DOM ────────────────────────────────

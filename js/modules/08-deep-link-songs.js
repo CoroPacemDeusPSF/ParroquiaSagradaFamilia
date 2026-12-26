@@ -6,7 +6,7 @@
  *   @brief      Deep links a cantos específicos (#dXX) y scroll automático
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.9
+ *   @version    v3.6.18
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -40,7 +40,9 @@
   // mientras la página se acomoda, hasta que la posición se mantiene quieta
   // un momento, o hasta que la persona toca, desliza o usa el teclado: desde
   // ahí manda ella.
-  if (hash && /^d\d{2,3}$/.test(hash)) {
+  // v3.6.18: lo mismo para los enlaces a una sección (#sec-navidad, desde la
+  // portada) o a su índice (#indice-navidad).
+  if (hash && /^(d\d{2,3}|(sec|indice)-[a-z-]+)$/.test(hash)) {
     var MAX_MS = 6000;       // nunca más que esto, aunque algo siga creciendo
     var QUIETO_MS = 800;     // posición estable este tiempo = listo
     var inicio = Date.now();
