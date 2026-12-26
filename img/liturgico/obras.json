@@ -173,12 +173,13 @@
   }
  },
  "2026-12-27": {
-  "buscar": "Rembrandt Simeon's Song of Praise",
-  "autor_esperado": "Rembrandt",
-  "obra": "El cantico de Simeon",
-  "autor": "Rembrandt (1631)",
-  "museo": "Mauritshuis, La Haya",
-  "porque": "Lc 2,22-40 — Simeon toma al Nino en brazos en el templo."
+  "local": "img/liturgico/originales/2026-12-27-presentacion.png",
+  "foco_x": 0.45,
+  "licencia": "propia",
+  "obra": "La presentación en el Templo (imagen propia del coro)",
+  "autor": "Coro Pacem Deus",
+  "museo": "",
+  "porque": "Lc 2,22-40 — Simeón toma al Niño en brazos, con María, José y Ana. Imagen de Renzo, del 26-dic-2026. Antes: Rembrandt, El cántico de Simeón (Mauritshuis)."
  },
  "2027-01-03": {
   "local": "img/liturgico/originales/2027-01-03-reyes-magos.png",
