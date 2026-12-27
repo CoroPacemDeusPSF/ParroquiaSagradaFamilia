@@ -5,7 +5,7 @@
  *   @file       js/modules/44-acordes-vivos.js
  *   @brief      Dibujo de cada acorde al pasar el mouse y su sonido al pulsarlo
  *   @project    Cancionero Dominical
- *   @version    v3.6.19
+ *   @version    v3.6.20
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -33,6 +33,10 @@
    NO modifica los <span class="chord">: ni atributos ni clases. El editor
    (módulo 10), el PDF (26d), la impresión y el transporte (06) leen ese HTML.
    Lo que se analiza es el texto visible, así que el dibujo sigue al transporte.
+
+   EN EL EDITOR DE ACORDES (v3.6.20) funciona igual. Allí el texto está en un
+   <textarea> transparente y los acordes de color, detrás (.hl-chord): se busca
+   cuál queda bajo el puntero. Al escribir o desplazar, la ficha se cierra.
 
    API: window.PDAcordes = { analiza, posiciones, digitacion, tocar, callar }
    ============================================================================ */
@@ -405,14 +409,15 @@
   }
 
   /* El capo que anuncia la hoja del canto («* Capo +3 *», «⚠ CAPO 2.º traste»). */
-  function capoDe(bloque) {
-    var b = bloque.querySelectorAll('b'), m;
-    for (var i = 0; i < b.length && i < 12; i++) if ((m = /(?:capo|cejilla)\D{0,4}(\d{1,2})/i.exec(b[i].textContent))) return Math.min(11, +m[1]);
+  function capoDe(el) {
+    var ed = enEditor(el), t = ed ? editor().value.split('\n').filter(function (l) { return /^\s*[*⚠]/.test(l); })
+      : Array.prototype.map.call(el.closest('.chords-block').querySelectorAll('b'), function (b) { return b.textContent; }), m;
+    for (var i = 0; i < t.length && i < 12; i++) if ((m = /(?:capo|cejilla)\D{0,4}(\d{1,2})/i.exec(t[i]))) return Math.min(11, +m[1]);
     return 0;
   }
 
   function abre(el) {
-    clearTimeout(tAbre); clearTimeout(tCierra);
+    clearTimeout(tAbre); clearTimeout(tCierra); tCierra = 0;
     if (actual === el && ficha && !ficha.hidden && ficha.dataset.txt === el.textContent) return true;
     var as = analiza(el.textContent); if (!as.length) return false;
     var L = as.map(function (a) { var pos = posiciones(a), id = clave(a); return { a: a, id: id, pos: pos, i: Math.min(elegida[id] || 0, pos.length - 1) }; });
@@ -421,9 +426,11 @@
       ficha = document.createElement('div'); ficha.className = 'ac-ficha'; ficha.setAttribute('role', 'group');
       ficha.innerHTML = '<div class="ac-cuerpo"></div><i class="ac-pico"></i>'; ficha.addEventListener('click', alPulsarFicha);
     }
-    var bloque = el.closest('.chords-block'), casa = bloque.classList.contains('fullscreen') ? bloque : document.body;
+    /* En pantalla completa solo se ve lo que cuelga del elemento ampliado. */
+    var casa = el.closest('.chords-block.fullscreen, #chord-editor-overlay') || document.body;
     if (ficha.parentNode !== casa) casa.appendChild(ficha);
-    actual = el; paneles = L; capo = capoDe(bloque);
+    suelta(); actual = el; paneles = L; capo = capoDe(el);
+    if (enEditor(el)) el.classList.add('ac-mira');
     ficha.dataset.txt = el.textContent; ficha.setAttribute('aria-label', 'Acorde ' + el.textContent.trim());
     monta(el.textContent.trim()); ficha.hidden = false; coloca(); prepara();
     return true;
@@ -441,7 +448,8 @@
     ficha.classList.toggle('ac-abajo', !arriba); void ficha.offsetWidth; ficha.classList.add('ac-entra');
   }
 
-  function cierra() { clearTimeout(tAbre); clearTimeout(tCierra); if (ficha) ficha.hidden = true; actual = null; }
+  function cierra() { clearTimeout(tAbre); clearTimeout(tCierra); tCierra = 0; espera = null; if (ficha) ficha.hidden = true; suelta(); actual = null; }
+  function suelta() { if (actual) actual.classList.remove('ac-mira'); }
 
   /* Deja listas las cuerdas mientras se mira el dibujo: al pulsar, suena ya. */
   function prepara() {
@@ -467,20 +475,39 @@
     if (b || e.target.closest('.ac-dibujo')) suena(k);
   }
 
-  function acordeDe(t) { return t && t.closest ? t.closest(ACORDE) : null; }
+  function editor() { return document.getElementById('chord-editor-textarea'); }
+  function enEditor(el) { return el.classList.contains('hl-chord'); }
+  /* El acorde bajo el puntero. En el editor el evento es del <textarea>, que está
+     encima: el acorde de color se busca detrás, en ese mismo punto. */
+  function acordeDe(e) {
+    var t = e.target; if (!t || !t.closest) return null;
+    if (t.id !== 'chord-editor-textarea') return t.closest(ACORDE);
+    var p = document.elementsFromPoint(e.clientX, e.clientY);
+    for (var i = 0; i < p.length; i++) if (p[i].classList.contains('hl-chord')) return p[i];
+    return null;
+  }
 
-  document.addEventListener('pointerover', function (e) {
+  function mira(e) {
     if (e.pointerType === 'touch') return;
-    var c = acordeDe(e.target);
-    if (c) { clearTimeout(tCierra); if (c !== actual) { clearTimeout(tAbre); tAbre = setTimeout(abre, actual ? 70 : 140, c); } return; }
-    clearTimeout(tAbre);
-    if (!actual) return;
-    clearTimeout(tCierra); if (!ficha.contains(e.target)) tCierra = setTimeout(cierra, 260);
+    var c = acordeDe(e);
+    if (c) { clearTimeout(tCierra); tCierra = 0; if (c !== actual && c !== espera) { clearTimeout(tAbre); espera = c; tAbre = setTimeout(function () { espera = null; abre(c); }, actual ? 70 : 140); } return; }
+    clearTimeout(tAbre); espera = null;
+    if (!actual || ficha.contains(e.target)) { clearTimeout(tCierra); tCierra = 0; return; }
+    if (!tCierra) tCierra = setTimeout(cierra, 260);
+  }
+  var espera = null, cuadro = 0;
+  document.addEventListener('pointerover', mira);
+  /* Dentro del <textarea> no hay elementos que avisen: se mira el recorrido. */
+  document.addEventListener('pointermove', function (e) {
+    if (!e.target || e.target.id !== 'chord-editor-textarea' || e.buttons || cuadro) return;
+    cuadro = requestAnimationFrame(function () { cuadro = 0; mira(e); });
   });
   document.documentElement.addEventListener('pointerleave', function () { clearTimeout(tAbre); if (actual) { clearTimeout(tCierra); tCierra = setTimeout(cierra, 260); } });
-  document.addEventListener('pointerdown', function (e) { if (actual && !ficha.contains(e.target) && !acordeDe(e.target)) cierra(); });
+  document.addEventListener('pointerdown', function (e) { if (actual && !ficha.contains(e.target) && !acordeDe(e)) cierra(); });
+  document.addEventListener('input', function () { if (actual && enEditor(actual)) cierra(); });
   document.addEventListener('click', function (e) {
-    var c = acordeDe(e.target); if (!c) return;
+    var c = acordeDe(e); if (!c) return;
+    if (enEditor(c)) { if (editor().selectionStart === editor().selectionEnd && abre(c)) suena(); return; }
     var s = window.getSelection && window.getSelection(); if (s && !s.isCollapsed && s.containsNode && s.containsNode(c, true)) return;   /* está copiando texto */
     if (abre(c)) suena();
   });

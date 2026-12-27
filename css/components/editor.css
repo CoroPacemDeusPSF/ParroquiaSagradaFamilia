@@ -49,6 +49,20 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Tono vigente dentro del editor (v3.6.20): el mismo valor que la barra de la hoja. */
+#chord-editor-tono {
+  flex-shrink: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #1A1206;
+  background: #E3B45E;
+  border-radius: 999px;
+  padding: 0.24rem 0.75rem;
+}
+#chord-editor-tono[hidden] { display: none; }
 .editor-btn {
   font-family: 'Cinzel', serif;
   font-size: 0.55rem;

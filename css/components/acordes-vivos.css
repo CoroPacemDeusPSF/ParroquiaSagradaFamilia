@@ -5,7 +5,7 @@
  *   @file       css/components/acordes-vivos.css
  *   @brief      Ficha con el dibujo de cada acorde (módulo 44)
  *   @project    Cancionero Dominical
- *   @version    v3.6.19
+ *   @version    v3.6.20
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -22,6 +22,11 @@
   .chords-block .chord:hover { background-color: rgba(212, 160, 74, .2); box-shadow: 0 0 0 .16em rgba(212, 160, 74, .2); }
 }
 .chords-block .chord:active { background-color: rgba(212, 160, 74, .38); box-shadow: 0 0 0 .16em rgba(212, 160, 74, .38); }
+
+/* En el editor el acorde está detrás del <textarea>: el módulo 44 marca el que
+   se está mirando. Solo fondo: nada que cambie el ancho del texto. */
+#editor-highlight .hl-chord { pointer-events: auto; border-radius: 2px; }
+#editor-highlight .hl-chord.ac-mira { background-color: rgba(212, 160, 74, .26); box-shadow: 0 0 0 .16em rgba(212, 160, 74, .26); }
 
 /* ── La ficha ──────────────────────────────────────────────────────────── */
 .ac-ficha {

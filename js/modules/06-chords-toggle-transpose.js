@@ -6,7 +6,7 @@
  *   @brief      Bloque de acordes: toggle, transposición ±, fullscreen, imprimir, zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.7r17
+ *   @version    v3.6.20
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -134,6 +134,10 @@
   }
 
   function transposeChord(txt, semitones) {
+    // «(RE7)», «(DO»: el paréntesis no es parte de la nota (hasta la v3.6.19
+    // estos acordes se quedaban sin transportar).
+    var paren = /^\(+/.exec(txt);
+    if (paren) return paren[0] + transposeChord(txt.substring(paren[0].length), semitones);
     var parsed = parseChord(txt);
     if (!parsed) return txt;
 
@@ -148,18 +152,58 @@
     return result;
   }
 
-  // Store originals and apply transpose
-  function applyTranspose(blockId, semitones) {
-    var block = document.getElementById('chords-block-' + blockId);
-    if (!block) return;
+  // Rótulos que dicen un tono: «⚠ TONALIDAD: SOL, modula a LA», «⚠ CAPO +1 ·
+  // Tono: MIb», «⚠ Nota masculina: MI». Se transportan con los acordes; lo que
+  // sigue a la raya o al paréntesis es comentario y no se toca.
+  var ROTULO = /^(\s*⚠.*?(?:TONALIDAD|Tono|Nota\s+[\wáéíóúñ]+)\s*:\s*)([^—(]*)(.*)$/i;
+  function transposeLabel(txt, semitones) {
+    var m = ROTULO.exec(txt);
+    if (!m) return txt;
+    return m[1] + m[2].replace(/(^|[^\wáéíóúñÁÉÍÓÚÑ])((?:SOL|DO|RE|MI|FA|LA|SI)[#b]?m?|(?:Sol|Do|Re|Mi|Fa|La|Si)[#b]?m)(?![\wáéíóúñÁÉÍÓÚÑ#])/g, function(_, antes, nota) {
+      return antes + transposeChord(nota, semitones);
+    }) + m[3];
+  }
 
-    var chords = block.querySelectorAll('.chord');
-    chords.forEach(function(el) {
-      // Store original on first call
+  /* ── EL TONO DE CADA CANTO (v3.6.20) ────────────────────────────────────
+     Vive en el bloque (block._tono), no en la barra: así lo comparten la vista
+     normal, la pantalla completa y el editor, y dura hasta Reset o hasta
+     recargar la página. Quien reemplace el contenido del <pre> llama después a
+     PDTono.aplica(id), que lo deja en el tono vigente. */
+  function pintaEtiqueta(block) {
+    var n = block._tono || 0, label = block.querySelector('.transpose-label');
+    if (label) label.textContent = n === 0 ? 'Original' : (n > 0 ? '+' + n : '' + n);
+  }
+
+  function muestra(block, semitones) {
+    // Store original on first call
+    block.querySelectorAll('.chord').forEach(function(el) {
       if (!el.dataset.original) el.dataset.original = el.textContent;
       el.textContent = semitones === 0 ? el.dataset.original : transposeChord(el.dataset.original, semitones);
     });
+    block.querySelectorAll('b').forEach(function(el) {
+      if (el.children.length || !(el.dataset.original || ROTULO.test(el.textContent))) return;
+      if (!el.dataset.original) el.dataset.original = el.textContent;
+      el.textContent = transposeLabel(el.dataset.original, semitones);
+    });
   }
+
+  function applyTranspose(blockId, semitones) {
+    var block = document.getElementById('chords-block-' + blockId);
+    if (!block) return;
+    block._tono = semitones;
+    muestra(block, semitones);
+    pintaEtiqueta(block);
+  }
+
+  window.PDTono = {
+    de: function(id) { var b = document.getElementById('chords-block-' + id); return b && b._tono || 0; },
+    // Deja el contenido en el tono vigente (tras reemplazar el <pre>).
+    aplica: function(id) { var b = document.getElementById('chords-block-' + id); if (b) { if (b._tono) muestra(b, b._tono); pintaEtiqueta(b); } },
+    // Muestra el tono original sin olvidar el vigente (para leer la hoja).
+    original: function(id) { var b = document.getElementById('chords-block-' + id); if (b && b._tono) muestra(b, 0); },
+    acorde: transposeChord,
+    rotulo: transposeLabel
+  };
 
   // Inject transpose bar into a block
   window.injectTransposeBar = function injectTransposeBar(blockId) {
@@ -182,8 +226,7 @@
       '<button class="print-chords-btn" data-block="' + blockId + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Imprimir</button>';
     block.insertBefore(bar, block.firstChild);
 
-    var current = 0;
-    var label = bar.querySelector('.transpose-label');
+    pintaEtiqueta(block);
 
     bar.addEventListener('click', function(e) {
       var btn = e.target.closest('.transpose-btn');
@@ -193,15 +236,12 @@
       var close = e.target.closest('.fullscreen-close');
 
       if (btn) {
-        current += parseInt(btn.dataset.dir);
+        var current = (block._tono || 0) + parseInt(btn.dataset.dir);
         if (current > 11) current = -11;
         if (current < -11) current = 11;
         applyTranspose(blockId, current);
-        label.textContent = current === 0 ? 'Original' : (current > 0 ? '+' + current : '' + current);
       } else if (reset) {
-        current = 0;
-        applyTranspose(blockId, current);
-        label.textContent = 'Original';
+        applyTranspose(blockId, 0);
       } else if (print) {
         printChords(blockId);
       } else if (expand) {

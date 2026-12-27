@@ -6,7 +6,7 @@
  *   @brief      Editor fullscreen de acordes con guardado en Firebase
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.12r5
+ *   @version    v3.6.20
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -628,6 +628,114 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  /* ── EDITAR EN EL TONO QUE SE ESTÁ VIENDO (v3.6.20) ─────────────────────
+     Si el canto está transportado (PDTono, módulo 06), el editor muestra ese
+     tono y guarda en el original: el transporte es una vista, no un cambio de
+     la hoja. `vista` empareja cada línea original con la que se ve:
+       - la línea que no se tocó vuelve EXACTA, sin recalcular nada (así un
+         SIb no regresa como LA#);
+       - en la que se tocó, cada acorde conocido vuelve a como estaba escrito y
+         uno nuevo se escribe con los nombres de nota que ya usa el canto.
+     Los acordes conservan su columna, que es la sílaba donde caen. */
+  var vista = null;
+
+  function convierteLinea(line, acorde, rotulo) {
+    var row = parseChordRow(line);
+    if (!row) return rotulo(line);
+    var out = line.substring(0, row[0].start);
+    row.forEach(function(p, i) {
+      if (i > 0 && p.start > row[i - 1].end) {
+        var hueco = Math.max(1, p.start - out.length);
+        out += new Array(hueco + 1).join(' ');
+      }
+      out += p.kind === 'sep' ? p.text : p.pre + p.text.split('-').map(acorde).join('-') + p.post;
+    });
+    return out + line.substring(row[row.length - 1].end);
+  }
+
+  function acordesDe(line) {
+    var row = parseChordRow(line), out = [];
+    if (row) row.forEach(function(p) { if (p.kind !== 'sep') out = out.concat(p.text.split('-')); });
+    return out;
+  }
+
+  // Texto en el tono original → texto en el tono que se ve. Recuerda la pareja.
+  function aVista(text) {
+    var n = window.PDTono && currentBlockId ? window.PDTono.de(currentBlockId) : 0;
+    vista = null;
+    pintaTono(n);
+    if (!n) return text;
+    var T = window.PDTono, O = text.split('\n'), vuelve = {}, notas = {}, bemol = 0;
+    var V = O.map(function(l) {
+      return convierteLinea(l, function(c) {
+        // Un mayor escrito «Fa#» pasaría a «Sol», que ya no se reconoce como acorde.
+        var x = T.acorde(c, n);
+        return isValidChord(x) ? x : x.replace(/^(\(*)([A-Za-z]+)/, function(_, p, l) { return p + l.toUpperCase(); });
+      }, function(x) { return T.rotulo(x, n); });
+    });
+    O.forEach(function(l, i) {
+      var a = acordesDe(l), b = acordesDe(V[i]);
+      a.forEach(function(c, k) {
+        if (b[k] && !vuelve[b[k]]) vuelve[b[k]] = c;
+        c.replace(/(?:^|\/)\(*(SOL|DO|RE|MI|FA|LA|SI)([#b]?)/gi, function(_, l2, alt) {
+          var nota = l2.toUpperCase() + alt;
+          bemol += alt === 'b' ? 1 : alt === '#' ? -1 : 0;
+          var clave = T.acorde(nota, 0);
+          if (!notas[clave]) notas[clave] = nota;
+        });
+      });
+    });
+    vista = { n: n, O: O, V: V, vuelve: vuelve, notas: notas, bemol: bemol > 0 };
+    return V.join('\n');
+  }
+
+  var EN_BEMOL = { 'DO#': 'REb', 'RE#': 'MIb', 'FA#': 'SOLb', 'SOL#': 'LAb', 'LA#': 'SIb' };
+  function acordeOriginal(c) {
+    if (vista.vuelve[c]) return vista.vuelve[c];
+    return window.PDTono.acorde(c, -vista.n).replace(/(^\(*|\/)(SOL|DO|RE|MI|FA|LA|SI)(#?)/gi, function(_, antes, l, alt) {
+      var nota = l.toUpperCase() + alt;
+      var bien = vista.notas[nota] || (vista.bemol && EN_BEMOL[nota]) || nota;
+      if (l !== l.toUpperCase()) bien = bien.charAt(0) + bien.substring(1).toLowerCase();
+      return antes + bien;
+    });
+  }
+
+  // Texto en el tono que se ve → texto en el tono original.
+  function deVista(text) {
+    if (!vista) return text;
+    var limpia = function(l) { return l.replace(/\s+$/, ''); };
+    var E = text.split('\n'), e = E.map(limpia), v = vista.V.map(limpia), R = [], a = 0, z = 0, i, j;
+    while (a < e.length && a < v.length && e[a] === v[a]) { R[a] = vista.O[a]; a++; }
+    while (z < e.length - a && z < v.length - a && e[e.length - 1 - z] === v[v.length - 1 - z]) { R[e.length - 1 - z] = vista.O[v.length - 1 - z]; z++; }
+    // En medio, la subsecuencia común más larga: líneas insertadas o borradas.
+    var p = e.length - a - z, q = v.length - a - z;
+    if (p > 0 && q > 0 && p * q < 4e6) {
+      var L = [];
+      for (i = p; i >= 0; i--) { L[i] = []; for (j = q; j >= 0; j--) L[i][j] = i === p || j === q ? 0 : e[a + i] === v[a + j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); }
+      for (i = 0, j = 0; i < p && j < q;) {
+        if (e[a + i] === v[a + j]) { R[a + i] = vista.O[a + j]; i++; j++; }
+        else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+      }
+    }
+    return E.map(function(l, k) {
+      return R[k] !== undefined ? R[k] : convierteLinea(l, acordeOriginal, function(x) { return window.PDTono.rotulo(x, -vista.n); });
+    }).join('\n');
+  }
+
+  // El mismo indicador de la hoja, dentro del editor.
+  var tonoEl = document.createElement('span');
+  tonoEl.id = 'chord-editor-tono';
+  tonoEl.hidden = true;
+  titleEl.parentNode.insertBefore(tonoEl, titleEl.nextSibling);
+  function pintaTono(n) {
+    tonoEl.hidden = !n;
+    tonoEl.textContent = n ? 'Tono ' + (n > 0 ? '+' + n : '−' + -n) : '';
+    tonoEl.title = 'Ves y editas el canto en este tono. Al guardar, la hoja conserva su tono original.';
+  }
+
+  // Tras cambiar el <pre>, vuelve al tono vigente (módulo 06).
+  function alTonoVigente(blockId) { if (window.PDTono) window.PDTono.aplica(blockId); }
+
   // ── INPUT / SCROLL → refresh highlight ──
   // 'input' fires after typing AND after paste — covers both cases.
   textarea.addEventListener('input', refreshHighlight);
@@ -640,7 +748,9 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     currentBlockId = blockId;
     // Exponer el cpd-id para CPDHistory (historial de acordes)
     window._currentChordEditorCpdId = getChordKey(blockId);
-    window.chordHtmlToText = htmlToText;
+    // El historial (módulo 13) carga aquí una versión guardada: también se ve en
+    // el tono vigente.
+    window.chordHtmlToText = function(h) { return aVista(htmlToText(h)); };
     window.refreshChordHighlight = refreshHighlight;
     var block = document.getElementById('chords-block-' + blockId);
     if (!block) return;
@@ -653,7 +763,8 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
       if (exitFS) exitFS.call(document);
     }
 
-    // Reset any active transposition before reading
+    // Reset any active transposition before reading (se repone abajo)
+    if (window.PDTono) window.PDTono.original(blockId);
     var chords = pre.querySelectorAll('.chord');
     chords.forEach(function(el) {
       if (el.dataset.original) el.textContent = el.dataset.original;
@@ -663,10 +774,13 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     originalHtml = pre.innerHTML;
 
     // Convert to plain text
-    textarea.value = htmlToText(pre.innerHTML);
+    textarea.value = aVista(htmlToText(pre.innerHTML));
+    alTonoVigente(blockId);
     refreshHighlight();  // render initial highlight
     titleEl.textContent = 'Modo Edición — ' + (pre.querySelector('b') ? htmlToText(pre.querySelector('b').innerHTML) : blockId);
-    status.textContent = 'Edita los acordes. Al guardar se subirán a la nube.';
+    status.textContent = vista
+      ? 'Estás viendo el canto en ' + tonoEl.textContent.toLowerCase() + '. Edita con normalidad: al guardar, la hoja conserva su tono original.'
+      : 'Edita los acordes. Al guardar se subirán a la nube.';
     status.className = '';
     cancelBtn.textContent = 'Cancelar';
 
@@ -733,13 +847,13 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
         // Update the editor to show normalized text before saving
         textarea.value = normalizedText;
         refreshHighlight();
-        doSave(result.html);
+        doSave(vista ? textToHtml(deVista(normalizedText)).html : result.html);
       });
       return;
     }
 
     // No normalization needed, save directly
-    doSave(result.html);
+    doSave(vista ? textToHtml(deVista(textarea.value)).html : result.html);
   });
 
   function doSave(htmlContent) {
@@ -750,6 +864,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
 
     pre.innerHTML = htmlContent;
     if (window.decorateChordBlock) window.decorateChordBlock(block);
+    alTonoVigente(currentBlockId);
     saveBtn.disabled = true;
     status.textContent = '⏳ Guardando en la nube...';
     status.className = '';
@@ -757,7 +872,6 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     var saveId = currentBlockId;
     var chordKey = getChordKey(saveId);
     window._currentChordEditorCpdId = chordKey;
-    window.chordHtmlToText = htmlToText;
     window.refreshChordHighlight = refreshHighlight;
 
     window.CPDHistory.saveWithHistory('chord', chordKey, htmlContent)
@@ -798,9 +912,10 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
       if (pre) {
         pre.innerHTML = originalHtml;
         if (window.decorateChordBlock) window.decorateChordBlock(block);
+        alTonoVigente(currentBlockId);
       }
     }
-    textarea.value = htmlToText(originalHtml);
+    textarea.value = aVista(htmlToText(originalHtml));
     refreshHighlight();  // re-render highlight after reset
     status.textContent = '✓ Restaurado al estado anterior (sin cambios en la nube)';
     status.className = 'success';
@@ -851,6 +966,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
             if (pre) {
               pre.innerHTML = data[slug];
               if (window.decorateChordBlock) window.decorateChordBlock(block);
+              alTonoVigente(blockId);
               applied++;
               console.log('[Dev] Override recargado: ' + slug + ' → ' + blockId);
             }
@@ -882,6 +998,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     document.body.style.overflow = '';
     currentBlockId = null;
     originalHtml = null;
+    vista = null;
   }
 
   /* ── VIRTUAL KEYBOARD HANDLING (tablet/phone) ──
@@ -1032,6 +1149,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
             if (pre) {
               pre.innerHTML = data[slug];
               if (window.decorateChordBlock) window.decorateChordBlock(block);
+              alTonoVigente(blockId);
               // no cache
               console.log('[Chords] Override aplicado: ' + slug + ' → ' + blockId);
             }
