@@ -6,7 +6,7 @@
  *   @brief      Bloque de acordes: toggle, transposición ±, fullscreen, imprimir, zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.20
+ *   @version    v3.6.21
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -174,16 +174,45 @@
     if (label) label.textContent = n === 0 ? 'Original' : (n > 0 ? '+' + n : '' + n);
   }
 
+  /* Cada acorde sobre su sílaba (v3.6.21). «LA» pasa a «SOL#» y ocupa dos letras
+     más: el espacio que sigue las absorbe, para que los demás acordes de la fila
+     no se corran. Se guarda en el propio acorde cuánto espacio tenía detrás
+     (data-hueco), porque la pantalla completa trabaja con una copia del HTML.
+     Entre dos acordes queda siempre al menos un espacio; lo que no quepa se
+     recupera en el siguiente hueco de la fila. */
+  function enSuSilaba(block) {
+    var corrido = 0, previo = null;
+    block.querySelectorAll('.chord').forEach(function(el) {
+      // ¿Sigue la misma fila? Entre un acorde y el siguiente no puede haber un salto de línea.
+      var misma = false;
+      if (previo && previo.parentNode === el.parentNode) {
+        misma = true;
+        for (var n = previo.nextSibling; n && n !== el; n = n.nextSibling) if (n.textContent.indexOf('\n') >= 0) { misma = false; break; }
+      }
+      if (!misma) corrido = 0;
+      previo = el;
+      var sig = el.nextSibling, texto = sig && sig.nodeType === 3 ? sig.data : '';
+      var hay = /^ */.exec(texto)[0].length;
+      if (el.dataset.hueco === undefined) el.dataset.hueco = hay;
+      var hueco = +el.dataset.hueco;
+      corrido += el.textContent.length - (el.dataset.original || el.textContent).length;
+      var queda = hueco === 0 ? 0 : Math.max(1, hueco - corrido);
+      corrido -= hueco - queda;
+      if (sig && sig.nodeType === 3 && queda !== hay) sig.data = new Array(queda + 1).join(' ') + texto.substring(hay);
+    });
+  }
+
   function muestra(block, semitones) {
     // Store original on first call
     block.querySelectorAll('.chord').forEach(function(el) {
       if (!el.dataset.original) el.dataset.original = el.textContent;
       el.textContent = semitones === 0 ? el.dataset.original : transposeChord(el.dataset.original, semitones);
     });
+    enSuSilaba(block);
     block.querySelectorAll('b').forEach(function(el) {
       if (el.children.length || !(el.dataset.original || ROTULO.test(el.textContent))) return;
       if (!el.dataset.original) el.dataset.original = el.textContent;
-      el.textContent = transposeLabel(el.dataset.original, semitones);
+      el.textContent = semitones === 0 ? el.dataset.original : transposeLabel(el.dataset.original, semitones);
     });
   }
 

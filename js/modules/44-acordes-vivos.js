@@ -5,7 +5,7 @@
  *   @file       js/modules/44-acordes-vivos.js
  *   @brief      Dibujo de cada acorde al pasar el mouse y su sonido al pulsarlo
  *   @project    Cancionero Dominical
- *   @version    v3.6.20
+ *   @version    v3.6.21
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -23,8 +23,11 @@
                   poner (4 dedos, 4 trastes, cejilla), con el bajo que pide el
                   acorde, y las ordena de más a menos cómoda. PREFERIDAS solo
                   fija las pocas en que la costumbre no es la más cómoda.
-     3. SONIDO    Cuerda pulsada sintetizada (Karplus-Strong) con WebAudio: no
-                  descarga nada. Si el canto lleva capo, suena con el capo.
+     3. SONIDO    Una guitarra clásica de verdad (v3.6.21): 65 notas grabadas
+                  cuerda por cuerda, en audio/guitarra/. Se descargan solo las
+                  del acorde que se mira (unos 150 KB). Si no llegan a tiempo o
+                  no hay red, suena una cuerda sintetizada (Karplus-Strong). Si
+                  el canto lleva capo, suena con el capo.
 
    Y encima, LA FICHA: una sola para toda la página, que se coloca junto al
    acorde. Mouse: aparece al pasar y suena al pulsar. Dedo: un toque hace las
@@ -287,7 +290,37 @@
 
   /* ══ 3. SONIDO ═══════════════════════════════════════════════════════════ */
 
-  /* Una cuerda de nailon: un soplo de ruido que da vueltas por un retardo del
+  /* ── La guitarra grabada ──
+     Raimundo 118, Universidad de Iowa (audio/guitarra/LEEME.md). Un archivo por
+     cuerda y traste; los trastes que faltan salen del más cercano DE LA MISMA
+     CUERDA, a un semitono como mucho en lo que se usa, para no cambiar el timbre. */
+  var CASA = (function () { var s = typeof document !== 'undefined' && document.currentScript; return s && s.src ? s.src.replace(/js\/modules\/[^/]*$/, 'audio/guitarra/') : ''; })();
+  var TRASTES = [0, 1, 2, 3, 4, 5, 7, 9, 11, 14, 17], notas = {}, lector = null;
+  function muestraDe(c, t) {
+    var m = TRASTES[0], i; for (i = 1; i < TRASTES.length; i++) if (Math.abs(TRASTES[i] - t) < Math.abs(m - t) && !(c === 3 && TRASTES[i] === 17)) m = TRASTES[i];
+    return { id: c + '-' + m, ritmo: Math.pow(2, (t - m) / 12) };
+  }
+  function descifra(ab) {
+    var K = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    lector = lector || new K(1, 1, 44100);
+    return new Promise(function (si, no) { var p = lector.decodeAudioData(ab, si, no); if (p && p.catch) p.catch(no); });
+  }
+  function trae(id) {
+    var n = notas[id]; if (n) return n.promesa;
+    n = notas[id] = { audio: null, desde: 0 };
+    return (n.promesa = fetch(CASA + id + '.mp3?v=1').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(descifra).then(function (b) {
+      /* El MP3 añade un silencio al principio: se empieza justo en el golpe. */
+      var d = b.getChannelData(0), i = 0; while (i < d.length && Math.abs(d[i]) < .012) i++;
+      n.desde = Math.max(0, i / b.sampleRate - .002); n.audio = b;
+    }).catch(function () { delete notas[id]; }));   /* se vuelve a intentar la próxima vez */
+  }
+  function pedidas(trastes, capo) {
+    var r = []; trastes.forEach(function (f, c) { if (f >= 0) { var m = muestraDe(c, f + (capo || 0)); m.c = c; m.midi = CUERDAS[c] + f + (capo || 0); r.push(m); } }); return r;
+  }
+  function carga(trastes, capo) { return CASA ? Promise.all(pedidas(trastes, capo).map(function (m) { return trae(m.id); })) : Promise.resolve(); }
+
+  /* ── El respaldo ──
+     Una cuerda de nailon: un soplo de ruido que da vueltas por un retardo del
      largo de la onda y en cada vuelta pierde brillo (Karplus-Strong). A 32 kHz,
      fijo, para poder prepararla antes de que exista el AudioContext. */
   var FM = 32000, DURA = 3.4, guardadas = {}, orden = [];
@@ -318,45 +351,74 @@
     return (guardadas[midi] = sintetiza(midi));
   }
 
-  var ac = null, entrada = null, sonando = [];
+  var ac = null, entrada = null, real = null, sonando = [], turno = 0;
+  function filtros(desde, lista) {
+    return lista.reduce(function (cola, f) {
+      var b = ac.createBiquadFilter(); b.type = f[0]; b.frequency.value = f[1]; b.Q.value = f[2]; b.gain.value = f[3]; cola.connect(b); return b;
+    }, desde);
+  }
+  /* La sala: una iglesia pequeña. Primeros rebotes sueltos y una cola suave que
+     se va apagando de los agudos a los graves, distinta en cada oído. */
+  function sala() {
+    var sr = ac.sampleRate, n = Math.round(sr * 1.9), ir = ac.createBuffer(2, n, sr), sem = 11;
+    var azar = function () { sem = (sem * 16807) % 2147483647; return sem / 1073741823.5 - 1; };
+    for (var c = 0; c < 2; c++) {
+      var d = ir.getChannelData(c), y = 0, i, p = Math.round(sr * .022);
+      for (i = p; i < n; i++) { var s = (i - p) / sr, k = .16 + .5 * Math.exp(-s * 3.2); y += k * (azar() - y); d[i] = y * Math.exp(-s * 3.9) * Math.min(1, s / .03) * .5; }
+      (c ? [13, 24, 37, 51] : [11, 19, 31, 46]).forEach(function (ms, j) { d[Math.round(sr * ms / 1000)] += (j % 2 ? -.34 : .42) * Math.pow(.78, j); });
+    }
+    return ir;
+  }
   function audio() {
     if (ac) return ac;
     var K = window.AudioContext || window.webkitAudioContext; if (!K) return null;
-    ac = new K(); entrada = ac.createGain(); entrada.gain.value = .85;
-    /* La caja: dos resonancias de la tapa, menos filo arriba y una sala corta. */
-    var cola = entrada;
-    [['peaking', 104, 1.1, 4], ['peaking', 212, 1.3, 3], ['peaking', 2600, .9, -3], ['lowpass', 5600, .5, 0]].forEach(function (f) {
-      var b = ac.createBiquadFilter(); b.type = f[0]; b.frequency.value = f[1]; b.Q.value = f[2]; b.gain.value = f[3]; cola.connect(b); cola = b;
-    });
-    var lim = ac.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 4; lim.attack.value = .004; lim.release.value = .2;
-    var n = Math.round(ac.sampleRate * 1.1), ir = ac.createBuffer(2, n, ac.sampleRate), sala = ac.createConvolver(), mojado = ac.createGain();
-    for (var c = 0; c < 2; c++) for (var d = ir.getChannelData(c), i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2);
-    sala.buffer = ir; mojado.gain.value = .13; cola.connect(lim); cola.connect(sala); sala.connect(mojado); mojado.connect(lim); lim.connect(ac.destination);
+    ac = new K();
+    var mezcla = ac.createGain(), lim = ac.createDynamicsCompressor(), eco = ac.createConvolver(), mojado = ac.createGain();
+    /* Grabada en una cámara sin eco: se le quita el retumbe y se le abre un poco el brillo. */
+    real = ac.createGain(); real.gain.value = .62;
+    filtros(real, [['highpass', 70, .7, 0], ['peaking', 230, .9, -1.5], ['highshelf', 3200, .7, 2.5]]).connect(mezcla);
+    entrada = ac.createGain(); entrada.gain.value = .85;
+    filtros(entrada, [['peaking', 104, 1.1, 4], ['peaking', 212, 1.3, 3], ['peaking', 2600, .9, -3], ['lowpass', 5600, .5, 0]]).connect(mezcla);
+    lim.threshold.value = -9; lim.ratio.value = 3; lim.knee.value = 12; lim.attack.value = .006; lim.release.value = .25;
+    eco.buffer = sala(); mojado.gain.value = .34;
+    mezcla.connect(lim); mezcla.connect(eco); eco.connect(mojado); mojado.connect(lim); lim.connect(ac.destination);
     return ac;
   }
   function callar() {
-    if (!ac) return; var t = ac.currentTime;
-    sonando.forEach(function (v) { try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, .03); v.s.stop(t + .25); } catch (e) { /* ya terminó */ } });
+    turno++; if (!ac) return; var t = ac.currentTime;
+    sonando.forEach(function (v) { try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, .05); v.s.stop(t + .4); } catch (e) { /* ya terminó */ } });
     sonando = [];
   }
-  function alturas(trastes, capo) { var r = []; trastes.forEach(function (f, i) { if (f >= 0) r.push(CUERDAS[i] + f + (capo || 0)); }); return r; }
-  /* Rasgueo hacia abajo, del bajo al agudo. `tras`: segundos de espera. */
-  function tocar(trastes, capo, tras) {
+  function alturas(trastes, capo) { return pedidas(trastes, capo).map(function (m) { return m.midi; }); }
+
+  /* Rasgueo hacia abajo con el pulgar: del bajo al agudo, cada cuerda un poco
+     después, con la desigualdad de una mano. `tras`: segundos de espera.
+     `alSonar` avisa cuando empieza, para que las cuerdas del dibujo vayan a la vez. */
+  var PASO = .031;
+  function tocar(trastes, capo, tras, alSonar) {
     if (!audio()) return false;
-    if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume();
+    if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume();   /* dentro del toque: iOS lo exige */
     if (!tras) callar();
-    var t = ac.currentTime + .015 + (tras || 0);
-    alturas(trastes, capo).forEach(function (m, k) {
-      var d = cuerda(m), b = ac.createBuffer(1, d.length, FM), s = ac.createBufferSource(), g = ac.createGain();
-      b.getChannelData(0).set(d); s.buffer = b; g.gain.value = (m < 52 ? .62 : .5) * (1 - k * .035); s.connect(g);
-      if (ac.createStereoPanner) { var p = ac.createStereoPanner(); p.pan.value = (k - 2.5) * .07; g.connect(p); p.connect(entrada); } else g.connect(entrada);
-      s.start(t + k * PASO); sonando.push({ s: s, g: g });
-    });
+    var mio = turno, P = pedidas(trastes, capo), listas = function () { return P.every(function (m) { return notas[m.id] && notas[m.id].audio; }); };
+    function suelta() {
+      if (mio !== turno) return;
+      var deVerdad = listas(), t = ac.currentTime + .012 + (tras || 0);
+      P.forEach(function (m, k) {
+        var s = ac.createBufferSource(), g = ac.createGain(), n = notas[m.id], b;
+        if (deVerdad) { s.buffer = n.audio; s.playbackRate.value = m.ritmo; g.gain.value = (m.midi < 50 ? .92 : .8) * (1 - k * .02) * (.94 + Math.random() * .12); }
+        else { var d = cuerda(m.midi); b = ac.createBuffer(1, d.length, FM); b.getChannelData(0).set(d); s.buffer = b; g.gain.value = (m.midi < 52 ? .62 : .5) * (1 - k * .035); }
+        s.connect(g); var fin = deVerdad ? real : entrada;
+        if (ac.createStereoPanner) { var p = ac.createStereoPanner(); p.pan.value = (m.c - 2.5) * .08; g.connect(p); p.connect(fin); } else g.connect(fin);
+        s.start(t + k * PASO + (k ? Math.random() * .005 : 0), deVerdad ? n.desde : 0); sonando.push({ s: s, g: g });
+      });
+      if (alSonar) alSonar();
+    }
+    if (listas()) suelta();
+    else Promise.race([carga(trastes, capo), new Promise(function (f) { setTimeout(f, 900); })]).then(suelta);
     return true;
   }
-  var PASO = .036;
 
-  window.PDAcordes = { analiza: analiza, posiciones: posiciones, digitacion: digitacion, tocar: tocar, callar: callar, _sintetiza: sintetiza };
+  window.PDAcordes = { analiza: analiza, posiciones: posiciones, digitacion: digitacion, tocar: tocar, callar: callar, carga: carga, _sintetiza: sintetiza };
   if (typeof document === 'undefined' || !document.addEventListener) return;
 
   /* ══ LA FICHA ════════════════════════════════════════════════════════════ */
@@ -451,27 +513,35 @@
   function cierra() { clearTimeout(tAbre); clearTimeout(tCierra); tCierra = 0; espera = null; if (ficha) ficha.hidden = true; suelta(); actual = null; }
   function suelta() { if (actual) actual.classList.remove('ac-mira'); }
 
-  /* Deja listas las cuerdas mientras se mira el dibujo: al pulsar, suena ya. */
-  function prepara() {
-    var m = []; paneles.forEach(function (q) { m = m.concat(alturas(q.pos[q.i].trastes, capo)); });
-    (function una() { var n = m.shift(); if (n === undefined || !actual) return; cuerda(n); setTimeout(una, 8); })();
+  /* Trae las notas mientras se mira el dibujo: al pulsar, suena ya. */
+  function prepara() { paneles.forEach(function (q) { carga(q.pos[q.i].trastes, capo); }); }
+
+  /* Quien ya oyó un acorde va a oír más: con calma, los demás de la hoja. */
+  function adelanta(el) {
+    var caja = el.closest('.chords-block, #editor-highlight'); if (!caja || caja._acPedido) return; caja._acPedido = true;
+    var con = navigator.connection; if (con && (con.saveData || /2g/.test(con.effectiveType || ''))) return;
+    var vistos = {}, cola = [], cap = capo;
+    caja.querySelectorAll('.chord, .hl-chord').forEach(function (x) { var s = x.textContent; if (!vistos[s]) { vistos[s] = 1; cola.push(s); } });
+    (function otro() { var s = cola.shift(); if (!s) return; Promise.all(analiza(s).map(function (a) { var p = posiciones(a); return p.length ? carga(p[0].trastes, cap) : 0; })).then(function () { setTimeout(otro, 60); }); })();
   }
 
   function suena(k) {
     var lista = k === undefined ? paneles : [paneles[k]], els = ficha.querySelectorAll('.ac-panel');
     lista.forEach(function (q, n) {
-      if (!tocar(q.pos[q.i].trastes, capo, n * .95)) return;
-      var el = els[k === undefined ? n : k], f = q.pos[q.i].trastes, orden2 = 0;
-      el.classList.remove('ac-suena'); void el.offsetWidth;
-      el.querySelectorAll('.ac-cuerda').forEach(function (c, i) { c.classList.toggle('ac-pulsada', f[i] >= 0); c.style.setProperty('--ac-tras', (n * .95 + (f[i] >= 0 ? orden2++ : 0) * PASO).toFixed(3) + 's'); });
-      el.classList.add('ac-suena');
+      var el = els[k === undefined ? n : k], f = q.pos[q.i].trastes;
+      tocar(f, capo, n * 1.1, function () {
+        var orden2 = 0; el.classList.remove('ac-suena'); void el.offsetWidth;
+        el.querySelectorAll('.ac-cuerda').forEach(function (c, i) { c.classList.toggle('ac-pulsada', f[i] >= 0); c.style.setProperty('--ac-tras', (n * 1.1 + (f[i] >= 0 ? orden2++ : 0) * PASO).toFixed(3) + 's'); });
+        el.classList.add('ac-suena');
+      });
     });
+    if (actual) adelanta(actual);
   }
 
   function alPulsarFicha(e) {
     var b = e.target.closest('button'), s = e.target.closest('.ac-panel'); if (!s) return;
     var k = +s.dataset.k, q = paneles[k];
-    if (b && b.dataset.paso) { q.i = (q.i + +b.dataset.paso + q.pos.length) % q.pos.length; elegida[q.id] = q.i; pintaPanel(k); }
+    if (b && b.dataset.paso) { q.i = (q.i + +b.dataset.paso + q.pos.length) % q.pos.length; elegida[q.id] = q.i; pintaPanel(k); prepara(); }
     if (b || e.target.closest('.ac-dibujo')) suena(k);
   }
 
