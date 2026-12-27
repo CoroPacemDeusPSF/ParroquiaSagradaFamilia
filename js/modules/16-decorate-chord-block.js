@@ -6,7 +6,7 @@
  *   @brief      Decora bloques de acordes recién renderizados (parsing de spans)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.2.46
+ *   @version    v3.6.24
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -53,6 +53,15 @@ window.decorateChordBlock = function(block) {
           node.nodeValue = node.nodeValue.replace(/^#{1,2}\s*/, '').replace(/\s*#{1,2}$/, '');
         }
       });
+    } else if (/^⚠\s*(?:Nota|Tonalidad|Tono|Voz)\s+(?:masculin|femenin)[ao]/i.test(txt) && !b.children.length) {
+      // Etiqueta de voz: fija, no se transporta (módulo 06). El ⚠ se conserva en
+      // el texto, que es lo que lee el editor, pero no se ve.
+      b.classList.add('chord-voz');
+      var marca = document.createElement('i');
+      marca.className = 'chord-marca';
+      marca.textContent = /^⚠\s*/.exec(txt)[0];
+      b.textContent = txt.replace(/^⚠\s*/, '');
+      b.insertBefore(marca, b.firstChild);
     } else if (txt.indexOf('═') !== -1) {
       b.classList.add('chord-section');
     }

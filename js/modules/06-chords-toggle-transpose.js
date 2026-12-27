@@ -6,7 +6,7 @@
  *   @brief      Bloque de acordes: toggle, transposición ±, fullscreen, imprimir, zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.21
+ *   @version    v3.6.24
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -105,8 +105,9 @@
   }
 
   // Reconstruct chord with case and notation system matching
-  function formatNote(noteIndex, originalCase, system) {
-    var note = NOTES[noteIndex];
+  var BEMOLES = ['DO','REb','RE','MIb','MI','FA','SOLb','SOL','LAb','LA','SIb','SI'];
+  function formatNote(noteIndex, originalCase, system, bemol) {
+    var note = (bemol && system !== 'english' ? BEMOLES : NOTES)[noteIndex];
     // English notation
     if (system === 'english') {
       var eng = LATIN_TO_ENG[note] || note;
@@ -133,35 +134,56 @@
     return note.charAt(0) + note.substring(1).toLowerCase();
   }
 
-  function transposeChord(txt, semitones) {
+  function transposeChord(txt, semitones, bemol) {
     // «(RE7)», «(DO»: el paréntesis no es parte de la nota (hasta la v3.6.19
     // estos acordes se quedaban sin transportar).
     var paren = /^\(+/.exec(txt);
-    if (paren) return paren[0] + transposeChord(txt.substring(paren[0].length), semitones);
+    if (paren) return paren[0] + transposeChord(txt.substring(paren[0].length), semitones, bemol);
     var parsed = parseChord(txt);
     if (!parsed) return txt;
 
     var newRoot = transposeIndex(parsed.rootIndex, semitones);
-    var result = formatNote(newRoot, parsed.rootCase, parsed.rootSystem) + parsed.suffix;
+    var result = formatNote(newRoot, parsed.rootCase, parsed.rootSystem, bemol) + parsed.suffix;
 
     if (parsed.hasSlash) {
       var newBass = transposeIndex(parsed.bassIndex, semitones);
-      result += '/' + formatNote(newBass, parsed.bassCase, parsed.bassSystem) + parsed.bassSuffix;
+      result += '/' + formatNote(newBass, parsed.bassCase, parsed.bassSystem, bemol) + parsed.bassSuffix;
     }
 
     return result;
   }
 
-  // Rótulos que dicen un tono: «⚠ TONALIDAD: SOL, modula a LA», «⚠ CAPO +1 ·
-  // Tono: MIb», «⚠ Nota masculina: MI». Se transportan con los acordes; lo que
-  // sigue a la raya o al paréntesis es comentario y no se toca.
-  var ROTULO = /^(\s*⚠.*?(?:TONALIDAD|Tono|Nota\s+[\wáéíóúñ]+)\s*:\s*)([^—(]*)(.*)$/i;
-  function transposeLabel(txt, semitones) {
+  // Rótulos que dicen EL TONO DE LA HOJA: «⚠ TONALIDAD: SOL, modula a LA»,
+  // «⚠ CAPO +1 · Tono: MIb». Se transportan con los acordes; lo que sigue a la
+  // raya o al paréntesis es comentario y no se toca. Cualquier otra nota con ⚠
+  // es fija; en particular la etiqueta de voz, «⚠ Tonalidad masculina: MI», que
+  // dice en qué tono lo canta esa voz sea cual sea el tono de la hoja (v3.6.24).
+  var ROTULO = /^(\s*⚠.*?(?:TONALIDAD|Tono)\s*:\s*)([^—(]*)(.*)$/i;
+  function transposeLabel(txt, semitones, bemol) {
     var m = ROTULO.exec(txt);
     if (!m) return txt;
-    return m[1] + m[2].replace(/(^|[^\wáéíóúñÁÉÍÓÚÑ])((?:SOL|DO|RE|MI|FA|LA|SI)[#b]?m?|(?:Sol|Do|Re|Mi|Fa|La|Si)[#b]?m)(?![\wáéíóúñÁÉÍÓÚÑ#])/g, function(_, antes, nota) {
-      return antes + transposeChord(nota, semitones);
+    return m[1] + m[2].replace(NOTA_SUELTA, function(_, antes, nota) {
+      return antes + transposeChord(nota, semitones, bemol);
     }) + m[3];
+  }
+  var NOTA_SUELTA = /(^|[^\wáéíóúñÁÉÍÓÚÑ])((?:SOL|DO|RE|MI|FA|LA|SI)[#b]?m?|(?:Sol|Do|Re|Mi|Fa|La|Si)[#b]?m)(?![\wáéíóúñÁÉÍÓÚÑ#])/g;
+
+  /* La tónica de una hoja: la que dice su rótulo o, si no lo lleva, el último
+     acorde. Devuelve «LA», «Fa#m»… o ''. */
+  function tonica(rotulos, acordes) {
+    for (var i = 0; i < rotulos.length; i++) {
+      var m = ROTULO.exec(rotulos[i]);
+      if (m) { NOTA_SUELTA.lastIndex = 0; var n = NOTA_SUELTA.exec(m[2]); if (n) return n[2]; }
+    }
+    var u = acordes.length ? /^\(*((?:SOL|DO|RE|MI|FA|LA|SI)[#b]?(?:m(?!aj))?)/i.exec(acordes[acordes.length - 1]) : null;
+    return u ? u[1] : '';
+  }
+  /* ¿Ese tono, ya transportado, se escribe con bemoles? FA, SIb, MIb, LAb y REb;
+     Rem, Solm, Dom, Fam, Sibm y Mibm. El mismo criterio que el generador. */
+  function conBemoles(tono, semitones) {
+    var p = tono && semitones ? parseChord(tono) : null;
+    if (!p) return false;
+    return (/^m/.test(p.suffix) ? [2, 7, 0, 5, 10, 3] : [5, 10, 3, 8, 1]).indexOf(transposeIndex(p.rootIndex, semitones)) >= 0;
   }
 
   /* ── EL TONO DE CADA CANTO (v3.6.20) ────────────────────────────────────
@@ -203,18 +225,28 @@
   }
 
   function muestra(block, semitones) {
+    var bemol = conBemoles(tonicaDelBloque(block), semitones);
     // Store original on first call
     block.querySelectorAll('.chord').forEach(function(el) {
       if (!el.dataset.original) el.dataset.original = el.textContent;
-      el.textContent = semitones === 0 ? el.dataset.original : transposeChord(el.dataset.original, semitones);
+      el.textContent = semitones === 0 ? el.dataset.original : transposeChord(el.dataset.original, semitones, bemol);
     });
     enSuSilaba(block);
     block.querySelectorAll('b').forEach(function(el) {
       if (el.children.length || !(el.dataset.original || ROTULO.test(el.textContent))) return;
       if (!el.dataset.original) el.dataset.original = el.textContent;
-      el.textContent = semitones === 0 ? el.dataset.original : transposeLabel(el.dataset.original, semitones);
+      el.textContent = semitones === 0 ? el.dataset.original : transposeLabel(el.dataset.original, semitones, bemol);
     });
   }
+
+  function tonicaDelBloque(block) {
+    var pre = block.querySelector('pre') || block;
+    var orig = function(el) { return el.dataset.original || el.textContent; };
+    return tonica(Array.prototype.map.call(pre.querySelectorAll('b'), orig), Array.prototype.map.call(pre.querySelectorAll('.chord'), orig));
+  }
+
+  // Un semitono más o menos, dando la vuelta en ±11.
+  function siguiente(n, paso) { n += paso; return n > 11 ? -11 : n < -11 ? 11 : n; }
 
   function applyTranspose(blockId, semitones) {
     var block = document.getElementById('chords-block-' + blockId);
@@ -230,8 +262,15 @@
     aplica: function(id) { var b = document.getElementById('chords-block-' + id); if (b) { if (b._tono) muestra(b, b._tono); pintaEtiqueta(b); } },
     // Muestra el tono original sin olvidar el vigente (para leer la hoja).
     original: function(id) { var b = document.getElementById('chords-block-' + id); if (b && b._tono) muestra(b, 0); },
+    pon: applyTranspose,
+    // La hoja se acaba de guardar en el tono que se veía: ese es ahora el original.
+    // (El contenido del <pre> lo reemplaza quien llama.)
+    fija: function(id) { var b = document.getElementById('chords-block-' + id); if (b) { b._tono = 0; pintaEtiqueta(b); } },
+    siguiente: siguiente,
     acorde: transposeChord,
-    rotulo: transposeLabel
+    rotulo: transposeLabel,
+    tonica: tonica,
+    conBemoles: conBemoles
   };
 
   // Inject transpose bar into a block
@@ -265,10 +304,7 @@
       var close = e.target.closest('.fullscreen-close');
 
       if (btn) {
-        var current = (block._tono || 0) + parseInt(btn.dataset.dir);
-        if (current > 11) current = -11;
-        if (current < -11) current = 11;
-        applyTranspose(blockId, current);
+        applyTranspose(blockId, siguiente(block._tono || 0, parseInt(btn.dataset.dir)));
       } else if (reset) {
         applyTranspose(blockId, 0);
       } else if (print) {

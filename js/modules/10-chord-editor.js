@@ -6,7 +6,7 @@
  *   @brief      Editor fullscreen de acordes con guardado en Firebase
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.20
+ *   @version    v3.6.24
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -659,19 +659,24 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     return out;
   }
 
+  function tonicaDe(lineas) {
+    var todos = [];
+    lineas.forEach(function(l) { todos = todos.concat(acordesDe(l)); });
+    return window.PDTono.tonica(lineas, todos);
+  }
+
   // Texto en el tono original → texto en el tono que se ve. Recuerda la pareja.
   function aVista(text) {
     var n = window.PDTono && currentBlockId ? window.PDTono.de(currentBlockId) : 0;
     vista = null;
-    pintaTono(n);
-    if (!n) return text;
-    var T = window.PDTono, O = text.split('\n'), vuelve = {}, notas = {}, bemol = 0;
+    if (!n) { pintaTono(0, text); return text; }
+    var T = window.PDTono, O = text.split('\n'), vuelve = {}, notas = {}, bemol = 0, aBemol = T.conBemoles(tonicaDe(O), n);
     var V = O.map(function(l) {
       return convierteLinea(l, function(c) {
         // Un mayor escrito «Fa#» pasaría a «Sol», que ya no se reconoce como acorde.
-        var x = T.acorde(c, n);
+        var x = T.acorde(c, n, aBemol);
         return isValidChord(x) ? x : x.replace(/^(\(*)([A-Za-z]+)/, function(_, p, l) { return p + l.toUpperCase(); });
-      }, function(x) { return T.rotulo(x, n); });
+      }, function(x) { return T.rotulo(x, n, aBemol); });
     });
     O.forEach(function(l, i) {
       var a = acordesDe(l), b = acordesDe(V[i]);
@@ -686,6 +691,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
       });
     });
     vista = { n: n, O: O, V: V, vuelve: vuelve, notas: notas, bemol: bemol > 0 };
+    pintaTono(n, V.join('\n'));
     return V.join('\n');
   }
 
@@ -722,15 +728,89 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     }).join('\n');
   }
 
-  // El mismo indicador de la hoja, dentro del editor.
-  var tonoEl = document.createElement('span');
-  tonoEl.id = 'chord-editor-tono';
-  tonoEl.hidden = true;
-  titleEl.parentNode.insertBefore(tonoEl, titleEl.nextSibling);
-  function pintaTono(n) {
-    tonoEl.hidden = !n;
-    tonoEl.textContent = n ? 'Tono ' + (n > 0 ? '+' + n : '−' + -n) : '';
-    tonoEl.title = 'Ves y editas el canto en este tono. Al guardar, la hoja conserva su tono original.';
+  /* ── LA BARRA DE TONO (v3.6.24) ─────────────────────────────────────────
+     El mismo tono de la hoja, dentro del editor: se cambia aquí o allá. Por
+     defecto el transporte es una vista y se guarda en el tono original; con
+     «Guardar en este tono» la hoja queda en el que se ve, como en el generador.
+     Las etiquetas de voz anotan el tono que se está viendo y no se transportan. */
+  var fijo = false;
+  var barraTono = document.createElement('div');
+  barraTono.id = 'chord-editor-tonobar';
+  barraTono.innerHTML =
+    '<span class="cet-grupo"><span class="cet-rotulo">Tono</span>' +
+    '<button type="button" class="cet-paso" data-paso="-1" aria-label="Bajar medio tono">−</button>' +
+    '<output id="chord-editor-tono"></output>' +
+    '<button type="button" class="cet-paso" data-paso="1" aria-label="Subir medio tono">+</button>' +
+    '<button type="button" class="editor-btn cet-reset">Reset</button></span>' +
+    '<button type="button" class="editor-btn cet-fijar" aria-pressed="false">Guardar en este tono</button>' +
+    '<span class="cet-grupo cet-voces"><span class="cet-rotulo">Anotar este tono como</span>' +
+    '<button type="button" class="editor-btn" data-voz="masculina">Tono masculino</button>' +
+    '<button type="button" class="editor-btn" data-voz="femenina">Tono femenino</button></span>';
+  var toolbar = document.getElementById('chord-editor-toolbar');
+  if (toolbar && toolbar.parentNode) toolbar.parentNode.insertBefore(barraTono, toolbar.nextSibling);
+  var tonoEl = barraTono.querySelector('#chord-editor-tono');
+  var fijarBtn = barraTono.querySelector('.cet-fijar');
+  var tonoVisto = '';
+
+  function pintaTono(n, texto) {
+    if (!tonoEl) return;
+    tonoVisto = window.PDTono ? tonicaDe(texto.split('\n')) : '';
+    if (!n) fijo = false;
+    tonoEl.textContent = (n === 0 ? 'Original' : (n > 0 ? '+' : '−') + Math.abs(n)) + (tonoVisto ? ' · ' + tonoVisto : '');
+    barraTono.classList.toggle('cet-movido', n !== 0);
+    barraTono.querySelector('.cet-reset').disabled = fijarBtn.disabled = n === 0;
+    fijarBtn.setAttribute('aria-pressed', fijo ? 'true' : 'false');
+  }
+  function avisaTono() {
+    status.className = '';
+    status.textContent = !vista ? 'Edita los acordes. Al guardar se subirán a la nube.'
+      : fijo ? 'Al guardar, la hoja quedará en ' + (tonoVisto || 'este tono') + ' para todos, y ese será su tono original.'
+      : 'Estás viendo el canto en ' + tonoEl.textContent + '. Al guardar, la hoja conserva su tono original.';
+  }
+  function cambiaTono(n) {
+    var texto = deVista(textarea.value), alto = textarea.scrollTop;   // primero: `vista` aún es la del tono anterior
+    window.PDTono.pon(currentBlockId, n);
+    textarea.value = aVista(texto);
+    refreshHighlight();
+    textarea.scrollTop = alto;
+    avisaTono();
+  }
+  function anotaVoz(voz) {
+    if (!tonoVisto) { status.textContent = 'No reconozco el tono de esta hoja: agrega una línea «⚠ TONALIDAD: LA».'; status.className = 'error'; return; }
+    var L = textarea.value.split('\n'), linea = '⚠ Tonalidad ' + voz + ': ' + tonoVisto, i;
+    var ya = new RegExp('^\\s*⚠\\s*(?:Nota|Tonalidad|Tono|Voz)\\s+' + voz.slice(0, -1) + '[ao]', 'i');
+    for (i = 0; i < L.length; i++) if (ya.test(L[i])) break;
+    if (i < L.length) L[i] = linea;
+    else {
+      // Tras el último aviso ⚠ de la cabecera o, si no hay, tras el título.
+      var pos = -1;
+      for (i = 0; i < L.length && !/^\s*(?:═|==)/.test(L[i]) && !parseChordRow(L[i]); i++) if (/^\s*⚠/.test(L[i]) || (pos < 0 && /^\s*♫/.test(L[i]))) pos = i;
+      if (pos >= 0 && /♫/.test(L[pos])) L.splice(pos + 1, 0, '', linea);
+      else L.splice(pos + 1, 0, linea);
+    }
+    textarea.value = L.join('\n');
+    refreshHighlight();
+    status.textContent = 'Anotado: tonalidad ' + voz + ' en ' + tonoVisto + '. No cambia al transponer. Falta guardar.';
+    status.className = '';
+  }
+  barraTono.addEventListener('click', function(e) {
+    var b = e.target.closest('button');
+    if (!b || !currentBlockId || !window.PDTono) return;
+    var n = window.PDTono.de(currentBlockId);
+    if (b.dataset.paso) cambiaTono(window.PDTono.siguiente(n, +b.dataset.paso));
+    else if (b.classList.contains('cet-reset')) cambiaTono(0);
+    else if (b.dataset.voz) anotaVoz(b.dataset.voz);
+    else if (b === fijarBtn) { fijo = !fijo; fijarBtn.setAttribute('aria-pressed', fijo ? 'true' : 'false'); avisaTono(); }
+  });
+
+  // Lo que se guarda, a partir de lo que se ve.
+  function paraGuardar(textoVisto, htmlVisto) {
+    if (!vista) return htmlVisto;
+    if (!fijo) return textToHtml(deVista(textoVisto)).html;
+    vista = null;
+    window.PDTono.fija(currentBlockId);
+    pintaTono(0, textoVisto);
+    return htmlVisto;
   }
 
   // Tras cambiar el <pre>, vuelve al tono vigente (módulo 06).
@@ -746,6 +826,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
   // ── OPEN EDITOR ──
   window.openChordEditor = function(blockId) {
     currentBlockId = blockId;
+    fijo = false;
     // Exponer el cpd-id para CPDHistory (historial de acordes)
     window._currentChordEditorCpdId = getChordKey(blockId);
     // El historial (módulo 13) carga aquí una versión guardada: también se ve en
@@ -778,10 +859,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     alTonoVigente(blockId);
     refreshHighlight();  // render initial highlight
     titleEl.textContent = 'Modo Edición — ' + (pre.querySelector('b') ? htmlToText(pre.querySelector('b').innerHTML) : blockId);
-    status.textContent = vista
-      ? 'Estás viendo el canto en ' + tonoEl.textContent.toLowerCase() + '. Edita con normalidad: al guardar, la hoja conserva su tono original.'
-      : 'Edita los acordes. Al guardar se subirán a la nube.';
-    status.className = '';
+    avisaTono();
     cancelBtn.textContent = 'Cancelar';
 
     overlay.classList.add('open');
@@ -847,13 +925,13 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
         // Update the editor to show normalized text before saving
         textarea.value = normalizedText;
         refreshHighlight();
-        doSave(vista ? textToHtml(deVista(normalizedText)).html : result.html);
+        doSave(paraGuardar(normalizedText, result.html));
       });
       return;
     }
 
     // No normalization needed, save directly
-    doSave(vista ? textToHtml(deVista(textarea.value)).html : result.html);
+    doSave(paraGuardar(textarea.value, result.html));
   });
 
   function doSave(htmlContent) {
@@ -999,6 +1077,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     currentBlockId = null;
     originalHtml = null;
     vista = null;
+    fijo = false;
   }
 
   /* ── VIRTUAL KEYBOARD HANDLING (tablet/phone) ──

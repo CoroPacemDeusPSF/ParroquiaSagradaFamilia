@@ -49,20 +49,37 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Tono vigente dentro del editor (v3.6.20): el mismo valor que la barra de la hoja. */
-#chord-editor-tono {
-  flex-shrink: 0;
-  font-family: 'Cinzel', serif;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  color: #1A1206;
-  background: #E3B45E;
-  border-radius: 999px;
-  padding: 0.24rem 0.75rem;
+/* Barra de tono (v3.6.24): el mismo valor que la barra de la hoja, si se guarda
+   en él y las etiquetas de voz. */
+#chord-editor-tonobar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .45rem 1.3rem;
+  padding: .45rem .8rem; background: #161616; border-bottom: 1px solid #333; flex-shrink: 0;
 }
-#chord-editor-tono[hidden] { display: none; }
+.cet-grupo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cet-voces { margin-left: auto; }
+.cet-rotulo { font-family: 'Cinzel', serif; font-size: .62rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #B9AE93; }
+.cet-paso {
+  width: 1.9rem; height: 1.9rem; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(200, 148, 60, .6); background: rgba(200, 148, 60, .12);
+  color: #E3B45E; font-size: 1.05rem; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.cet-paso:hover { background: rgba(200, 148, 60, .28); }
+#chord-editor-tono {
+  min-width: 7.2rem; padding: .28rem .8rem; border-radius: 999px; text-align: center;
+  font-family: 'Cinzel', serif; font-size: .78rem; font-weight: 700; white-space: nowrap;
+  color: #D9CDAE; background: #2A2620;
+}
+.cet-movido #chord-editor-tono { color: #1A1206; background: #E3B45E; }
+#chord-editor-tonobar .editor-btn { font-size: .62rem; font-weight: 600; color: #D9CDAE; background: transparent; border-color: rgba(217, 205, 174, .38); }
+#chord-editor-tonobar .editor-btn:hover:not(:disabled) { background: rgba(217, 205, 174, .12); }
+#chord-editor-tonobar .editor-btn:disabled { opacity: .38; cursor: default; }
+#chord-editor-tonobar .cet-fijar::before {
+  content: ''; display: inline-block; width: .72rem; height: .72rem; margin-right: .5em; vertical-align: -.1em;
+  border: 1.5px solid currentColor; border-radius: 3px;
+}
+#chord-editor-tonobar .cet-fijar[aria-pressed="true"] { color: #10220C; background: #9CCB74; border-color: #9CCB74; }
+#chord-editor-tonobar .cet-fijar[aria-pressed="true"]::before { background: linear-gradient(currentColor, currentColor) center / 58% 58% no-repeat; }
+#chord-editor-tonobar button:focus-visible { outline: 2px solid #E3B45E; outline-offset: 2px; }
 .editor-btn {
   font-family: 'Cinzel', serif;
   font-size: 0.55rem;

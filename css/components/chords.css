@@ -148,6 +148,19 @@ body.wedding-mode  .chords-toggle.open + .chords-refs {
   background-position: center;
 }
 
+/* ── Etiqueta de voz (v3.6.24): «Tonalidad masculina: MI». No se transporta ── */
+.chords-block pre b.chord-voz {
+  font-family: 'Cinzel', serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--theme-song-header-title);
+  background: var(--theme-song-header-bg-mid);
+  border-radius: 20px;
+  padding: 0.24rem 0.75rem;
+}
+.chords-block pre .chord-marca { display: none; }
+
 /* ── Indicador de Dinámica (# Forte #, # Piano #, etc.) ── */
 .chords-block pre b.chord-dynamic {
   display: inline-block;
