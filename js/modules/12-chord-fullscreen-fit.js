@@ -6,7 +6,7 @@
  *   @brief      Paginación horizontal de acordes en fullscreen + pinch zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.17
+ *   @version    v3.6.25
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -859,7 +859,7 @@
     var L = lineasDe(html); L.forEach(function (l) { fuente.appendChild(l.el); });
     block.appendChild(fuente); block._cfLineas = L; block._cfFuente = fuente;
     wrapper.classList.add('cf-medido');
-    function alPulsar(e) { if (e.target.closest('.transpose-btn, .transpose-reset')) pideRecolocar(block); }
+    function alPulsar(e) { if (e.target.closest('.transpose-btn, .transpose-reset, .chord-voz')) pideRecolocar(block); }
     block.addEventListener('click', alPulsar);
     return function () {
       block.removeEventListener('click', alPulsar);

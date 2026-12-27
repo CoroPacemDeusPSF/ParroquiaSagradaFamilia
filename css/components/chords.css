@@ -148,18 +148,29 @@ body.wedding-mode  .chords-toggle.open + .chords-refs {
   background-position: center;
 }
 
-/* ── Etiqueta de voz (v3.6.24): «Tonalidad masculina: MI». No se transporta ── */
+/* ── Etiqueta de voz: «Tonalidad masculina: MI». No se transporta; al tocarla,
+   el canto pasa a ese tono y la etiqueta queda en dorado (v3.6.25) ── */
+.chords-block b.chord-voz {
+  color: var(--theme-song-header-title);
+  background: var(--theme-song-header-bg-mid);
+  border-radius: 20px;
+  padding: 0.24rem 0.75rem;
+  cursor: pointer;
+  transition: background-color var(--duration-fast), color var(--duration-fast), box-shadow var(--duration-fast);
+  -webkit-tap-highlight-color: transparent;
+}
 .chords-block pre b.chord-voz {
   font-family: 'Cinzel', serif;
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--theme-song-header-title);
-  background: var(--theme-song-header-bg-mid);
-  border-radius: 20px;
-  padding: 0.24rem 0.75rem;
 }
-.chords-block pre .chord-marca { display: none; }
+@media (hover: hover) { .chords-block b.chord-voz:hover { box-shadow: 0 0 0 2px rgba(212, 160, 74, .65); } }
+.chords-block b.chord-voz:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+.chords-block b.chord-voz[aria-pressed="true"] { color: #2A1D04; background: #E3B45E; }
+/* En pantalla completa el fondo es oscuro: contorno, para que se distinga. */
+.chords-block.fullscreen b.chord-voz:not([aria-pressed="true"]) { box-shadow: inset 0 0 0 1px rgba(227, 180, 94, .7); }
+.chords-block .chord-marca { display: none; }
 
 /* ── Indicador de Dinámica (# Forte #, # Piano #, etc.) ── */
 .chords-block pre b.chord-dynamic {
@@ -207,6 +218,11 @@ body.wedding-mode  .chords-toggle.open + .chords-refs {
    ════════════════════════════════════════════════════════════════════ */
 
 /* ─── BLOCK FULLSCREEN: contenedor principal, layout flex column ─── */
+/* iPhone no tiene pantalla completa real: el bloque queda fijo dentro de su
+   ficha, y la ficha (z-index 2) lo dejaba DEBAJO de la siguiente y de la barra
+   superior. Mientras dura, la ficha entera sube (v3.6.25). */
+.song-card:has(.chords-block.fullscreen) { z-index: 2147481000; }
+
 .chords-block.fullscreen.cf-active {
   display:        flex !important;
   flex-direction: column;

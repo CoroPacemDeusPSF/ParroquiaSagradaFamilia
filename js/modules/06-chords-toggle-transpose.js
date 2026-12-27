@@ -6,7 +6,7 @@
  *   @brief      Bloque de acordes: toggle, transposición ±, fullscreen, imprimir, zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.24
+ *   @version    v3.6.25
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -194,7 +194,37 @@
   function pintaEtiqueta(block) {
     var n = block._tono || 0, label = block.querySelector('.transpose-label');
     if (label) label.textContent = n === 0 ? 'Original' : (n > 0 ? '+' + n : '' + n);
+    block.querySelectorAll('.chord-voz').forEach(function(el) {
+      var d = haciaVoz(block, el);
+      el.setAttribute('aria-pressed', d !== null && d === n ? 'true' : 'false');
+    });
   }
+
+  /* ── Tocar la etiqueta de voz lleva el canto a ese tono (v3.6.25) ──
+     Por el camino más corto (de LA a MI son −5, no +7). Tocarla otra vez, ya en
+     ese tono, vuelve al original. null si no se reconoce alguno de los dos. */
+  function haciaVoz(block, el) {
+    NOTA_SUELTA.lastIndex = 0;
+    var m = NOTA_SUELTA.exec(el.textContent.split(':').slice(1).join(':'));
+    var voz = m && parseChord(m[2]), hoja = parseChord(tonicaDelBloque(block));
+    if (!voz || !hoja) return null;
+    var d = transposeIndex(voz.rootIndex, -hoja.rootIndex);
+    return d > 6 ? d - 12 : d;
+  }
+  function tocaVoz(el) {
+    var block = el.closest('.chords-block');
+    var d = block ? haciaVoz(block, el) : null;
+    if (d !== null) applyTranspose(block.id.replace('chords-block-', ''), (block._tono || 0) === d ? 0 : d);
+  }
+  document.addEventListener('click', function(e) {
+    var el = e.target.closest && e.target.closest('.chords-block .chord-voz');
+    if (el) tocaVoz(el);
+  });
+  document.addEventListener('keydown', function(e) {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.classList || !e.target.classList.contains('chord-voz')) return;
+    e.preventDefault();
+    e.target.click();
+  });
 
   /* Cada acorde sobre su sílaba (v3.6.21). «LA» pasa a «SOL#» y ocupa dos letras
      más: el espacio que sigue las absorbe, para que los demás acordes de la fila
@@ -442,6 +472,7 @@
     if (opening) {
       window.injectTransposeBar(id);
       window.decorateChordBlock(block);
+      pintaEtiqueta(block);
     }
   };
 })();
