@@ -154,6 +154,9 @@
 }
 .ceremony.dominical .ceremony-footer .footer-icon { color: var(--color-liturgical); }
 .ceremony.dominical .ceremony-footer p { color: rgba(107,158,74,0.4); }
+/* Aviso de derechos (v3.6.23): legible, sin competir con el cierre. */
+.ceremony.dominical .ceremony-footer .footer-derechos { max-width: 34rem; margin: 1.1rem auto 0; font-style: normal; font-size: .95rem; line-height: 1.45; text-wrap: balance; color: #9DB889; }
+body.novios-mode .ceremony.dominical .ceremony-footer .footer-derechos { color: var(--color-sepia-deep); }
 
 
 

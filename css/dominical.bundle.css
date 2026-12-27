@@ -103,7 +103,7 @@
 @import url('components/novios-mode.css?v=3.6.8');
 
 /* ─── Página específica: overrides finales ────────────────────────────────── */
-@import url('pages/dominical.css?v=3.6.8r8');
+@import url('pages/dominical.css?v=3.6.23');
 
 /* ─── Tema de Navidad (v3.6.12) ───────────────────────────────────────────
    Todo bajo html[data-tiempo="navidad"]: fuera de temporada no cambia nada.

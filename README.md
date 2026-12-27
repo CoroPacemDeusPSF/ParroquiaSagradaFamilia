@@ -189,6 +189,6 @@ Este flujo garantiza que las ediciones en vivo nunca se pierdan al hacer cambios
 
 Diseño y desarrollo: **Renzo Núñez Berdejo** — director del Coro Pacem Deus.
 
-Este repositorio es uso interno del coro y de la Parroquia Sagrada Familia.
+© 2026 Renzo Núñez Berdejo. Todos los derechos reservados: que el código sea visible no da permiso para copiarlo ni reutilizarlo. Ver [LICENSE](LICENSE), que detalla también lo que pertenece a otros autores (letras, música, audios, obras de arte, tipografías y bibliotecas).
 
 > *Cantamos al Amor de los Amores.*

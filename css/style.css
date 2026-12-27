@@ -532,6 +532,8 @@ section {
   color: rgba(240,232,212,0.4);
 }
 
+.footer-derechos { max-width: 34rem; margin: .9rem auto 0; font-family: 'Cormorant Garamond', serif; font-size: .92rem; line-height: 1.45; text-wrap: balance; color: rgba(240,232,212,.66); }
+
 /* ── ANIMATIONS ───────────────────────────────── */
 @keyframes fadeDown {
   from { opacity: 0; transform: translateY(-14px); }
