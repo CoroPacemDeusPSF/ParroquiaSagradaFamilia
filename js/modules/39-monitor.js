@@ -6,7 +6,7 @@
  *   @brief      Registro anónimo de visitas y rastro de los administradores,
  *               para la página Sistema (sistema.html)
  *   @project    Cancionero Dominical
- *   @version    v3.6.10r1
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -472,6 +472,8 @@
       case 'pd-share':
       case 'pd-copy-url': registra('comparte', 'sitio'); break;
       case 'sl-toggle': registra('setlist', 'abre'); break;
+      case 'misa-abre': registra('modo', 'misa'); break;
+      case 'memoria-abre': registra('accion', 'memoria del coro'); break;
       case 'ai-panel-toggle': registra('ia', 'abre'); break;
       case 'ai-send':
       case 'ai-input-submit':

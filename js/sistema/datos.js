@@ -5,7 +5,7 @@
  *   @file       js/sistema/datos.js
  *   @brief      Página Sistema: lectura de /monitor, resúmenes y textos
  *   @project    Cancionero Dominical
- *   @version    v3.6.10
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  *
@@ -225,7 +225,7 @@ export function paisDe(tz) {
 const PAGINAS = { portada: 'la portada', dominical: 'el cancionero', salmos: 'los salmos' };
 const DISPOSITIVOS = { movil: 'Móvil', tablet: 'Tablet', escritorio: 'Escritorio' };
 const MODOS = {
-  publica: 'Pública', coro: 'Coro', bodas: 'Bodas', novios: 'Novios',
+  publica: 'Pública', coro: 'Coro', misa: 'Misa', bodas: 'Bodas', novios: 'Novios',
   'coro+edicion': 'Coro con edición', 'bodas+edicion': 'Bodas con edición', 'publica+edicion': 'Edición'
 };
 const NODOS = {

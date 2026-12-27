@@ -6,7 +6,7 @@
  *   @brief      Asistente AI litúrgico (consulta a Gemini con contexto del cancionero)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.12
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -278,13 +278,21 @@
     if (main.tema) out.push('   Tema central del Evangelio: ' + main.tema);
     if (main.ant)  out.push('   Antífona / salmo responsorial: ' + main.ant);
 
-    var next = range.keys.slice(idx + 1, idx + SUNDAYS_AHEAD);
+    /* Hasta SUNDAYS_AHEAD domingos en total, con las celebraciones que caen entre
+       medias (v3.6.26: el calendario ya no trae solo domingos). */
+    var DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], doms = 1;
+    function diaDe(k) { return new Date(k + 'T12:00:00Z').getUTCDay(); }
+    var next = range.keys.slice(idx + 1).filter(function (k) {
+      if (doms >= SUNDAYS_AHEAD) return false;
+      if (diaDe(k) === 0) doms += 1;
+      return true;
+    });
     if (next.length) {
       out.push('');
-      out.push('▸ DOMINGOS SIGUIENTES:');
+      out.push('▸ CELEBRACIONES SIGUIENTES (fíjate en el día de la semana):');
       next.forEach(function (k) {
         var s = D[k];
-        var line = '   ' + k + ' — ' + s.n + ' · ' + s.t + ' · Ciclo ' + (s.ci || '—');
+        var line = '   ' + DIA[diaDe(k)] + ' ' + k + ' — ' + s.n + ' · ' + s.t + ' · Ciclo ' + (s.ci || '—');
         if (s.ev)   line += ' · Ev: ' + s.ev;
         if (s.tema) line += ' · Tema: ' + s.tema;
         if (s.e)    line += ' · ' + s.e;

@@ -6,7 +6,7 @@
  *   @brief      Pinta la portada según el color litúrgico y la ilustración de la semana
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.11r2
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -121,7 +121,8 @@
     var mejor = domingo;
     if (!data) return mejor;
     for (var k in data) {
-      if (Object.prototype.hasOwnProperty.call(data, k) && k >= hoy && k < mejor) mejor = k;
+      if (Object.prototype.hasOwnProperty.call(data, k) && k >= hoy && k < mejor &&
+          data[k].o !== 0) mejor = k;      /* o:0 = celebración sin obra montada (v3.6.26) */
     }
     return mejor;
   }

@@ -6,7 +6,7 @@
  *   @brief      Paginación horizontal de acordes en fullscreen + pinch zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.25
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -386,7 +386,7 @@
   // PINCH-TO-ZOOM (móvil/tablet)
   // ────────────────────────────────────────────────────────────
   function setupPinch(pager, wrapper, baseFs, block) {
-    var currentFs = baseFs;
+    var currentFs = block._cfInicial || baseFs;
     var initialDistance = 0, initialFs = baseFs, pinching = false;
 
     function distance(t) {
@@ -459,7 +459,7 @@
   // WHEEL ZOOM (desktop, con Ctrl/Cmd)
   // ────────────────────────────────────────────────────────────
   function setupWheelZoom(pager, wrapper, baseFs, block) {
-    var currentFs = baseFs, STEP = 0.05;
+    var currentFs = block._cfInicial || baseFs, STEP = 0.05;
 
     function applyFs(fs) {
       currentFs = Math.min(PINCH_FS_MAX, Math.max(PINCH_FS_MIN, fs));
@@ -880,7 +880,9 @@
     if (!pre) return;
 
     // Construir la jerarquía de DOM
-    var pc        = esPC();
+    // El Modo Misa (46) pide siempre columnas a la medida, también en celular y
+    // tableta: en vivo ningún verso puede quedar encimado ni cortado.
+    var pc        = esPC() || !!block._cfMedir;
     var wrapper   = pc ? document.createElement('div') : buildWrapper(pre.innerHTML);
     wrapper.className = 'chord-fit-wrapper';
     var pager     = buildPager(wrapper);
@@ -898,7 +900,8 @@
     var availW = block.clientWidth || window.innerWidth;
     var cols   = pickCols(availW);
     wrapper.style.setProperty('--cf-cols', cols);
-    wrapper.style.setProperty('--cf-fs', FS_DEFAULT.toFixed(3) + 'rem');
+    var fs0    = block._cfInicial || FS_DEFAULT;   // el Modo Misa conserva el zoom de un canto a otro
+    wrapper.style.setProperty('--cf-fs', fs0.toFixed(3) + 'rem');
 
     // Guardar referencias para que las funciones helper accedan
     block._cfPager     = pager;
@@ -965,6 +968,22 @@
     block.classList.remove('cf-active');
     var hiddenPre = block.querySelector('pre.cf-source-hidden');
     if (hiddenPre) hiddenPre.classList.remove('cf-source-hidden');
+  };
+
+  // Para el Modo Misa (módulo 46): repartir de nuevo tras cambiar el tono, y
+  // pasar página. `pagina` devuelve false si ya no hay más en esa dirección.
+  window.ChordFit = {
+    recoloca: function (block) { if (block && block._cfLineas) pideRecolocar(block); },
+    pagina: function (block, paso) {
+      if (!block || !block._cfPager) return false;
+      var e = getPageState(block), p = (block._cfVa || e.currentPage) + paso;
+      if (p < 1 || p > e.totalPages) return false;
+      // Dos pulsaciones seguidas cuentan dos páginas aunque la primera siga deslizándose.
+      block._cfVa = p; clearTimeout(block._cfVaT);
+      block._cfVaT = setTimeout(function () { block._cfVa = 0; }, 700);
+      gotoPage(block, p);
+      return true;
+    }
   };
 
 })();

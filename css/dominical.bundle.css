@@ -79,7 +79,7 @@
 
 /* ─── Componentes especializados (Evangelio, Salmo, AI, Efectos) ──────────── */
 @import url('components/lit-background.css?v=3.6.11r3');
-@import url('components/lit-card.css?v=3.6.8r5');
+@import url('components/lit-card.css?v=3.6.26');
 @import url('components/psalm-player.css?v=3.5.2');
 @import url('components/effects.css?v=3.2.46r15');
 @import url('components/ai-agent.css?v=3.6.7r32');
@@ -100,6 +100,8 @@
    AL FINAL de los componentes para que sus reglas !important tengan máxima
    especificidad y puedan ocultar correctamente los controles de los modos
    anteriores (rehearsal-mode, wedding-mode, etc.). */
+@import url('components/modo-misa.css?v=3.6.26');
+@import url('components/memoria-coro.css?v=3.6.26');
 @import url('components/novios-mode.css?v=3.6.8');
 
 /* ─── Página específica: overrides finales ────────────────────────────────── */

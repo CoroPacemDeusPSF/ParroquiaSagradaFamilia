@@ -6,7 +6,7 @@
  *   @brief      Editor de letras con guardado en Firebase y normalización
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.7r17
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -336,6 +336,7 @@
           if (data[cpdId]) applyLyricsOverride(cpdId, data[cpdId]);
         });
         console.log('[Lyrics] Overrides aplicados:', Object.keys(data).length);
+        document.dispatchEvent(new CustomEvent('pd:correcciones'));
       })
       .catch(function() { /* Firebase not available */ });
   })();

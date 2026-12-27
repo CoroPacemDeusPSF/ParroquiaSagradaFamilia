@@ -33,6 +33,12 @@
    minúsculas de ambas líneas. line-height 1.3 para las frases de 2-3 líneas. */
 .lit-card .lit-theme{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:1.25rem;line-height:1.3;color:#D4C8A0;margin-top:6px}
 
+/* Celebraciones entre semana de los próximos días (v3.6.26), bajo la tarjeta. */
+.lit-entre{margin:.8rem auto 0;max-width:340px;position:relative;z-index:2;text-align:center}
+.lit-entre p{margin:.25rem 0 0;font-family:'EB Garamond',Georgia,serif;font-size:1.02rem;line-height:1.35;color:#E8DCC0}
+.lit-entre b{display:block;font-family:'Cinzel',serif;font-weight:600;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:#D9A95C}
+body:is(.novios-mode,.wedding-mode) .lit-entre{display:none}
+
 /* ── Caída de las letras (v3.6.7r21) ──────────────────────────────────────
    La frase del Evangelio es lo único que cambia cada semana, así que se
    compone al entrar: cada letra cae desde arriba, escalonada.

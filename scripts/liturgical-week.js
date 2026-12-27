@@ -125,7 +125,7 @@ function main() {
       process.stderr.write('Uso: --range AAAA-MM-DD AAAA-MM-DD\n');
       process.exit(1);
     }
-    const dentro = keys.filter((k) => k >= desde && k <= hasta);
+    const dentro = keys.filter((k) => k >= desde && k <= hasta && data[k].o !== 0);
     if (!dentro.length) {
       process.stderr.write(
         'Ningun domingo del calendario cae entre ' + desde + ' y ' + hasta +

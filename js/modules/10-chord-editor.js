@@ -6,7 +6,7 @@
  *   @brief      Editor fullscreen de acordes con guardado en Firebase
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.24
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -734,6 +734,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
      «Guardar en este tono» la hoja queda en el que se ve, como en el generador.
      Las etiquetas de voz anotan el tono que se está viendo y no se transportan. */
   var fijo = false;
+  var fijados = 0;      // semitonos que corrió la hoja al guardarla en el tono visto
   var barraTono = document.createElement('div');
   barraTono.id = 'chord-editor-tonobar';
   barraTono.innerHTML =
@@ -807,6 +808,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
   function paraGuardar(textoVisto, htmlVisto) {
     if (!vista) return htmlVisto;
     if (!fijo) return textToHtml(deVista(textoVisto)).html;
+    fijados = vista.n;
     vista = null;
     window.PDTono.fija(currentBlockId);
     pintaTono(0, textoVisto);
@@ -947,7 +949,8 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     status.textContent = '⏳ Guardando en la nube...';
     status.className = '';
 
-    var saveId = currentBlockId;
+    var saveId = currentBlockId, corrio = fijados;
+    fijados = 0;
     var chordKey = getChordKey(saveId);
     window._currentChordEditorCpdId = chordKey;
     window.refreshChordHighlight = refreshHighlight;
@@ -964,6 +967,8 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
     .then(function(saved) {
       if (saved && saved.length > 10) {
         status.textContent = '✓ Confirmado: acordes guardados (' + chordKey + ')';
+        /* El tono de la semana del SetList (módulo 23) se cuenta desde la hoja. */
+        if (corrio) document.dispatchEvent(new CustomEvent('pd:hoja-corrida', { detail: { cpd: chordKey, n: corrio } }));
         status.className = 'success';
         saveBtn.disabled = false;
         cancelBtn.textContent = 'Cerrar';
@@ -1234,6 +1239,7 @@ var FIREBASE_URL = 'https://coropacemdeusdominical-default-rtdb.firebaseio.com';
             }
           }
         });
+        document.dispatchEvent(new CustomEvent('pd:correcciones'));
       })
       .catch(function(err) { console.warn('[Chords] Firebase no disponible:', err.message); });
 

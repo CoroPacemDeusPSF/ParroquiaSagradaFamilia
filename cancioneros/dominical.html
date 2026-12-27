@@ -153,7 +153,7 @@
   }catch(e){/* si algo falla aquí, el módulo 36 hace su trabajo igual */}
 })();
 </script>
-<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.25">
+<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.26">
 <!-- flatpickr (date picker) — cargado desde cdnjs. v3.6.0r3 reemplazó
      el rodillo custom buggy por esta librería madura (~30KB, MIT). -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
@@ -324,6 +324,15 @@
           </svg>
         </button>
       </div>
+
+      <!-- Modo Misa (v3.6.26, módulo 46): no es una vista del cancionero, se abre encima. -->
+      <button type="button" class="pd-mode-item pd-mode-misa" data-action="misa-abre">
+        <svg class="pd-mode-item-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 8h10"/></svg>
+        <span class="pd-mode-item-txt">
+          <span class="pd-mode-item-name">Modo Misa</span>
+          <span class="pd-mode-item-desc">Los cantos del domingo, uno tras otro</span>
+        </span>
+      </button>
 
       <div class="pd-mode-sep"></div>
 
@@ -558,6 +567,17 @@
     </button>
     <div class="sl-header-title">SetList Actual</div>
   </div>
+  <!-- Modo Misa (módulo 46), para todos, y Memoria del coro (47), en Modo Coro. -->
+  <div class="sl-misa">
+    <button type="button" class="sl-misa-abre" data-action="misa-abre">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 8h10"/></svg>
+      Modo Misa
+    </button>
+    <button type="button" class="sl-memoria-abre" data-action="memoria-abre">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      Memoria
+    </button>
+  </div>
   <div class="sl-slots" id="sl-slots"></div>
   <!-- Toolbar inferior del SetList: Limpiar (solo en Edición) + PDF (siempre).
        Layout horizontal con flex para que ambos convivan en una sola línea, lo
@@ -693,7 +713,7 @@
 
   <div class="ceremony-cover">
     <div class="ceremony-icon" id="pd-coro-trigger"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 4L12 24v32h40V24L32 4z"/><line x1="32" y1="4" x2="32" y2="18"/><line x1="26" y1="12" x2="38" y2="12"/><rect x="24" y="38" width="16" height="18" rx="8"/><path d="M12 56h40"/></svg></div>
-    <span class="cancionero-version">v3.6.25</span>
+    <span class="cancionero-version">v3.6.26</span>
     <p class="ceremony-eyebrow ceremony-eyebrow--script">Coro Pacem Deus</p>
     <h2 class="ceremony-title">Cancionero Dominical</h2>
     <p class="ceremony-date">Parroquia de la Sagrada Familia</p>
@@ -751,7 +771,7 @@
 <script src="../js/modules/05-rehearsal-mode.js?v=3.6.8"></script>
 
 
-<script src="../js/modules/06-chords-toggle-transpose.js?v=3.6.25"></script>
+<script src="../js/modules/06-chords-toggle-transpose.js?v=3.6.26"></script>
 
 <script src="../js/modules/07-font-size-control.js?v=3.2.44r5"></script>
 
@@ -763,7 +783,7 @@
 
 <script src="../js/modules/09-particles-fireflies.js?v=3.6.13"></script>
 
-<script src="../js/modules/10-chord-editor.js?v=3.6.24"></script>
+<script src="../js/modules/10-chord-editor.js?v=3.6.26"></script>
 
 
 <!-- v3.6.7: Firebase Auth con Google Sign-In. Reemplazó al PIN.
@@ -774,7 +794,7 @@
 <script src="../js/modules/35-firebase-auth.js?v=3.6.12"></script>
 <script src="../js/modules/11-dev-mode.js?v=3.6.12"></script>
 
-<script src="../js/modules/12-chord-fullscreen-fit.js?v=3.6.25"></script>
+<script src="../js/modules/12-chord-fullscreen-fit.js?v=3.6.26"></script>
 <script src="../js/modules/12d-fullscreen-diag.js?v=3.6.17"></script>
 
 
@@ -782,13 +802,13 @@
 
 <script src="../js/modules/13-cpd-history.js?v=3.2.44r5"></script>
 
-<script src="../js/modules/14-lyrics-editor.js?v=3.6.7r17"></script>
+<script src="../js/modules/14-lyrics-editor.js?v=3.6.26"></script>
 <script src="../js/modules/15-build-index.js?v=3.6.18"></script>
 
 <script src="../js/modules/16-decorate-chord-block.js?v=3.6.25"></script>
 <script src="../js/modules/17-expand-all-chords.js?v=3.6.7r17"></script>
 <!-- v3.6.19: dibujo y sonido de cada acorde. No depende de otros módulos ni toca los span.chord. -->
-<script src="../js/modules/44-acordes-vivos.js?v=3.6.22"></script>
+<script src="../js/modules/44-acordes-vivos.js?v=3.6.26"></script>
 
 
 
@@ -833,23 +853,23 @@
   </div>
 </div>
 
-<script src="../js/modules/19-ai-agent.js?v=3.6.12"></script>
+<script src="../js/modules/19-ai-agent.js?v=3.6.26"></script>
 
 <script src="../js/modules/20-hamburger-menu.js?v=3.2.44r5"></script>
 
 
-<script src="../js/modules/21-liturgical-card.js?v=3.6.12"></script>
+<script src="../js/modules/21-liturgical-card.js?v=3.6.26"></script>
 
 <script src="../js/modules/22-effects-emanation.js?v=3.6.7r15"></script>
 <!-- 36: portada litúrgica dinámica. DESPUÉS del 21, que publica window.LITURGICAL_DATA. -->
-<script src="../js/modules/36-liturgical-background.js?v=3.6.11r2"></script>
+<script src="../js/modules/36-liturgical-background.js?v=3.6.26"></script>
 <!-- 40: tema de Navidad. Después del 09 (partículas), del 21 (calendario) y del
      36. Descarga por su cuenta el 41 (adornos) solo si el tema se activa. -->
 <script src="../js/modules/40-navidad.js?v=3.6.15"></script>
 <!-- 37: caida de las letras del tema del Evangelio. Despues del 21. -->
 <script src="../js/modules/37-lit-theme-animation.js?v=3.6.7r22"></script>
 
-<script src="../js/modules/23-setlist-edge-panel.js?v=3.6.16r2"></script>
+<script src="../js/modules/23-setlist-edge-panel.js?v=3.6.26"></script>
 <script src="../js/modules/24-search.js?v=3.2.44r5"></script>
 <script src="../js/modules/25-event-delegation.js?v=3.6.7r19"></script>
 <script src="../js/modules/26b-cinzel-font.js?v=3.2.44r5"></script>
@@ -857,7 +877,7 @@
 <script src="../js/modules/26d-pdf-parser.js?v=3.6.15"></script>
 <script src="../js/modules/26e-pdf-builder.js?v=3.6.15"></script>
 <script src="../js/modules/38-pdf-cover-image.js?v=3.6.15"></script>
-<script src="../js/modules/27-setlist-pdf.js?v=3.6.16r2"></script>
+<script src="../js/modules/27-setlist-pdf.js?v=3.6.26"></script>
 <!-- ══ MÓDULOS NUEVOS DEL MODO BODAS (v3.3.0) ══
      29 depende de window.playModeIntro (módulo 05). 30 es paralelo al 23.
      Ambos deben cargar después de los módulos del Modo Coro para que la
@@ -879,7 +899,7 @@
      Carga después de 05/11/29/30/33 (consume RehearsalMode, DevMode,
      WeddingMode, AuthGate y SLB) y ANTES del 28, que en Modo Novios limpia
      las clases de modo al final. -->
-<script src="../js/modules/34-mode-switcher.js?v=3.6.8"></script>
+<script src="../js/modules/34-mode-switcher.js?v=3.6.26"></script>
 
 <!-- ══ MODO NOVIOS (v3.5.0) ══
      Activación vía URL params (?modo=novios&pin=CPD2026), SIN localStorage.
@@ -889,9 +909,16 @@
      modos se limpian. Ver comentarios completos en 28-novios-mode.js. -->
 <script src="../js/modules/28-novios-mode.js?v=3.6.8"></script>
 
+<!-- ══ PANTALLA ACTIVA, MODO MISA Y MEMORIA DEL CORO (v3.6.26) ══
+     Después del 28: miran si el Modo Novios quedó puesto. Usan 06, 12, 16, 21
+     y 23. El 46 pide la pantalla al 45. -->
+<script src="../js/modules/45-pantalla-activa.js?v=3.6.26"></script>
+<script src="../js/modules/46-modo-misa.js?v=3.6.26"></script>
+<script src="../js/modules/47-memoria-coro.js?v=3.6.26"></script>
+
 <!-- ══ REGISTRO DE VISITAS (v3.6.10) ══
      Alimenta la página Sistema (sistema.html). Va el último: observa a los
      demás (clics de data-action, clases de modo del body, fetch envuelto por
      el 35, AuthGate) sin que ninguno dependa de él. Anónimo; respeta «No
      rastrear». Ver la cabecera de 39-monitor.js. -->
-<script src="../js/modules/39-monitor.js?v=3.6.10r1"></script>
+<script src="../js/modules/39-monitor.js?v=3.6.26"></script>

@@ -6,7 +6,7 @@
  *   @brief      Orquestación: genera PDF vectorial del SetList y lo abre en el visor
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.16r2
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -155,6 +155,8 @@
       var antes = suma(k, -1);
       var noche = antes.slice(5) === '12-24';
       if (antes < hoy) return;
+      /* Solo las solemnidades tienen Misa de víspera (no Ceniza ni el Triduo). */
+      if (data[k].e !== 'Solemnidad') return;
       if (!v[antes]) v[antes] = noche ? 'Nochebuena' : 'Víspera';
       else if (noche) v[antes] += ' y Nochebuena';      /* 24 de diciembre en domingo */
     });
@@ -293,7 +295,8 @@
       collected.push({
         cpd:    slot.dataset.cpd,
         title:  slot.dataset.title || '',
-        moment: slot.dataset.moment || 'Especial'
+        moment: slot.dataset.moment || 'Especial',
+        tono:   parseInt(slot.dataset.tono, 10) || 0
       });
     });
 
@@ -326,7 +329,9 @@
            en el slot de Entrada, el PDF debe mostrarla como Entrada. */
         moment:      item.moment || data.moment,
         body_html:   data.body_html || '',
-        chords_html: data.chords_html || ''
+        /* v3.6.26: en el tono elegido para esta Misa, como en el Modo Misa. */
+        chords_html: item.tono && data.chords_html && window.PDTono
+          ? window.PDTono.html(data.chords_html, item.tono, data.did) : (data.chords_html || '')
       };
     }).filter(function (x) { return x !== null; });
 

@@ -6,7 +6,7 @@
  *   @brief      Panel SetList lateral (próximo domingo, Firebase, drag & drop)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.16r2
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -311,9 +311,11 @@
         /* data-cpd y data-moment se exponen en el slot para que módulos
            consumidores (ej. 27-setlist-pdf.js) puedan leer la información
            del setlist sin tener que parsear los `onclick` inline. */
-        html += '<div class="sl-slot" data-cpd="' + data.cpd + '" data-moment="' + slot.label + '" data-title="' + escapeHtml(data.title) + '">' +
+        html += '<div class="sl-slot" data-cpd="' + data.cpd + '" data-moment="' + slot.label + '" data-title="' + escapeHtml(data.title) + '"' +
+          (tonoValido(data.tono) ? ' data-tono="' + data.tono + '"' : '') + '>' +
           '<span class="sl-moment' + labelClickable + '">' + label + warning + '<\/span>' +
           '<span class="sl-song" onclick="window.SL.goTo(\'' + data.cpd + '\')">' + data.title + newBadge + '<\/span>' +
+          chipTono(data) +
           '<button class="sl-remove" onclick="window.SL.remove(\'' + slot.id + '\')" title="Quitar">&times;<\/button>' +
           '<\/div>';
       } else {
@@ -326,6 +328,50 @@
     });
     slotsEl.innerHTML = html;
   }
+
+  /* ── EL TONO DE LA SEMANA (v3.6.26) ──
+     Campo opcional `tono` de la casilla: semitonos respecto de la hoja. Lo fija
+     un administrador desde el Modo Misa (módulo 46). Las reglas de /setlist ya
+     admiten campos de más. Otro canto en la casilla empieza sin tono. */
+  function tonoValido(n) { return typeof n === 'number' && n % 1 === 0 && n >= -11 && n <= 11 && n !== 0; }
+  function didDe(cpd) {
+    var b = document.querySelector('.song-card[data-chord-id="' + cpd + '"] .chords-block');
+    return b ? b.id.replace('chords-block-', '') : '';
+  }
+  function chipTono(d) {
+    if (!tonoValido(d.tono)) return '';
+    var id = didDe(d.cpd), t = id && window.PDTono ? window.PDTono.nombre(id, d.tono) : '';
+    return '<span class="sl-tono" title="Tono elegido para esta Misa">' + (t ? escapeHtml(t) : (d.tono > 0 ? '+' : '−') + Math.abs(d.tono)) + '<\/span>';
+  }
+  function lista() {
+    return SLOTS.filter(function(s) { return setlistData[s.id] && setlistData[s.id].cpd; }).map(function(s) {
+      var d = setlistData[s.id], c = { id: s.id, momento: s.label + (s.sub ? ' ' + s.sub : ''), cpd: d.cpd, title: d.title };
+      if (tonoValido(d.tono)) c.tono = d.tono;
+      return c;
+    });
+  }
+  function ponTono(slotId, n) {
+    if (!setlistData[slotId]) return Promise.reject(new Error('casilla vacía'));
+    var quita = !tonoValido(n);
+    return fetch(FIREBASE_URL + FB_PATH + '/' + slotId + '/tono.json', quita ? { method: 'DELETE' } : {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(n)
+    }).then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (quita) delete setlistData[slotId].tono; else setlistData[slotId].tono = n;
+      renderSlots();
+    });
+  }
+
+  /* Una hoja se guardó en otro tono (módulo 10): el de la semana se cuenta desde
+     ella, así que se corre al revés para que la Misa siga sonando igual. */
+  document.addEventListener('pd:hoja-corrida', function(e) {
+    SLOTS.forEach(function(s) {
+      var d = setlistData[s.id];
+      if (!d || d.cpd !== e.detail.cpd || !tonoValido(d.tono)) return;
+      var n = (((d.tono - e.detail.n) % 12) + 12) % 12;
+      ponTono(s.id, n > 6 ? n - 12 : n).catch(function(err) { console.error('[Setlist] No se pudo ajustar el tono de la semana:', err.message); });
+    });
+  });
 
   function parseDateKey(key) {
     var parts = key.split('-');
@@ -347,28 +393,45 @@
   }
 
   /* ── FIREBASE ── */
+  /* v3.6.26: la fecha se decidía una sola vez, al cargar. Una pestaña abierta
+     desde la semana pasada seguía leyendo y escribiendo el domingo anterior. */
+  function alDia() {
+    var k = getNextSunday();
+    if (k === SUNDAY_KEY) return false;
+    SUNDAY_KEY = k; FB_PATH = '/setlist/' + k; setlistData = {};
+    return true;
+  }
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible' && getNextSunday() !== SUNDAY_KEY) { loadFromFirebase(); loadHistory().then(renderSlots); }
+  });
+  /* El último guardado o borrado: quien relea espera a que termine, o el canto
+     recién puesto desaparecería del panel. */
+  var enVuelo = Promise.resolve();
   function loadFromFirebase() {
-    fetch(FIREBASE_URL + FB_PATH + '.json')
-      .then(function(r) { return r.json(); })
+    /* Devuelve true si se pudo leer. Si no, se queda lo que ya había. */
+    return enVuelo.then(function() { alDia(); return fetch(FIREBASE_URL + FB_PATH + '.json'); })
+      .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function(data) {
-        if (!data) { setlistData = {}; renderSlots(); return; }
+        if (!data) { setlistData = {}; renderSlots(); return true; }
         setlistData = {};
         Object.keys(data).forEach(function(slotId) {
           if (data[slotId]) setlistData[slotId] = data[slotId];
         });
         renderSlots();
         console.log('[Setlist] Cargado:', Object.keys(setlistData).length, 'cantos');
+        return true;
       })
       .catch(function(err) {
         console.warn('[Setlist] Firebase error:', err.message);
         renderSlots();
+        return false;
       });
   }
 
   function saveSlot(slotId, cpd, title) {
     setlistData[slotId] = { cpd: cpd, title: title };
     renderSlots();
-    fetch(FIREBASE_URL + FB_PATH + '/' + slotId + '.json', {
+    enVuelo = fetch(FIREBASE_URL + FB_PATH + '/' + slotId + '.json', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cpd: cpd, title: title })
@@ -390,7 +453,7 @@
   function removeSlot(slotId) {
     delete setlistData[slotId];
     renderSlots();
-    fetch(FIREBASE_URL + FB_PATH + '/' + slotId + '.json', {
+    enVuelo = fetch(FIREBASE_URL + FB_PATH + '/' + slotId + '.json', {
       method: 'DELETE'
     }).catch(function(err) {
       console.warn('[Setlist] Error borrando:', err.message);
@@ -400,7 +463,7 @@
   function clearAll() {
     setlistData = {};
     renderSlots();
-    fetch(FIREBASE_URL + FB_PATH + '.json', {
+    enVuelo = fetch(FIREBASE_URL + FB_PATH + '.json', {
       method: 'DELETE'
     }).catch(function(err) {
       console.warn('[Setlist] Error limpiando:', err.message);
@@ -658,6 +721,8 @@
     });
     dialogSlotsEl.innerHTML = html;
     dialogOverlay.classList.add('open');
+    /* La memoria del coro (módulo 47) añade cuándo se cantó por última vez. */
+    document.dispatchEvent(new CustomEvent('pd:agregar', { detail: { cpd: cpd, tras: dialogSongEl } }));
   }
 
   function confirmAdd(slotId) {
@@ -760,6 +825,9 @@
     historyPrev: historyPrev,
     historyNext: historyNext,
     addFromHistory: addFromHistory,
+    lista: lista,
+    recarga: loadFromFirebase,
+    ponTono: ponTono,
     addSong: function(cpd) {
       var card = document.querySelector('[data-chord-id="' + cpd + '"]');
       if (!card) return;

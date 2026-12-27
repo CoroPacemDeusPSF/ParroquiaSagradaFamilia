@@ -15,7 +15,7 @@
  * del mismo día da lo mismo.
  */
 
-import { ultimosDias } from './datos.js?v=3.6.10';
+import { ultimosDias } from './datos.js?v=3.6.26';
 
 function generador(semilla) {
   let s = semilla >>> 0;

@@ -5,7 +5,7 @@
  *   @file       js/modules/44-acordes-vivos.js
  *   @brief      Dibujo de cada acorde al pasar el mouse y su sonido al pulsarlo
  *   @project    Cancionero Dominical
- *   @version    v3.6.22
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -651,7 +651,7 @@
   /* El acorde bajo el puntero. En el editor el evento es del <textarea>, que está
      encima: el acorde de color se busca detrás, en ese mismo punto. */
   function acordeDe(e) {
-    var t = e.target; if (!t || !t.closest) return null;
+    var t = e.target; if (!t || !t.closest || t.closest('.mm')) return null;   /* en Modo Misa, ni ficha ni sonido */
     if (t.id !== 'chord-editor-textarea') return t.closest(ACORDE);
     var p = document.elementsFromPoint(e.clientX, e.clientY);
     for (var i = 0; i < p.length; i++) if (p[i].classList.contains('hl-chord')) return p[i];

@@ -21,9 +21,9 @@
  */
 
 import { html, render, useState, useEffect, useMemo, useRef, useCallback } from '../lib/preact-htm/standalone.module.js?v=3.6.10';
-import * as D from './datos.js?v=3.6.10';
+import * as D from './datos.js?v=3.6.26';
 import { Columnas, Barras } from './graficos.js?v=3.6.10';
-import { datosDemo } from './demo.js?v=3.6.10';
+import { datosDemo } from './demo.js?v=3.6.26';
 
 const CONFIG = {
   apiKey: 'AIzaSyAOIgTOcdn_JZB3sWVZqDDXSsF6xCH6lx4',

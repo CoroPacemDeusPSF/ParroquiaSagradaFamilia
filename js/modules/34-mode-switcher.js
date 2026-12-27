@@ -7,7 +7,7 @@
  *               de modos, bloque de cuenta e interruptor de Edición
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -116,7 +116,7 @@
     labelEl = qs('.pd-mode-label', btn);
     subEl   = qs('.pd-mode-sub', btn);
 
-    itemsEl     = menu.querySelectorAll('.pd-mode-item');
+    itemsEl     = menu.querySelectorAll('.pd-mode-item[data-mode]');
     bodasDescEl = document.getElementById('pd-mode-bodas-desc');
     accountEl   = qs('.pd-mode-account', menu);
     emailEl     = qs('.pd-mode-user-email', menu);
@@ -615,6 +615,12 @@
 
     menu.addEventListener('click', function(e) {
       e.stopPropagation();
+
+      // Modo Misa (módulo 46): se abre encima, no es una vista más.
+      if (e.target.closest('.pd-mode-misa')) {
+        if (!busy && window.ModoMisa) { closeMenu(); window.ModoMisa.abre(); }
+        return;
+      }
 
       var item = e.target.closest('.pd-mode-item');
       if (item) {

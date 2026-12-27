@@ -6,7 +6,7 @@
  *   @brief      Bloque de acordes: toggle, transposición ±, fullscreen, imprimir, zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.25
+ *   @version    v3.6.26
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -275,6 +275,27 @@
     return tonica(Array.prototype.map.call(pre.querySelectorAll('b'), orig), Array.prototype.map.call(pre.querySelectorAll('.chord'), orig));
   }
 
+  /* Cuántos semitonos hay de una hoja a otra versión suya: el corrimiento con el
+     que más acordes coinciden. Mirar solo la tónica engaña cuando una de las dos
+     no la rotula o termina en otro acorde. */
+  function distancia(a, b) {
+    function cuenta(x) {
+      var c = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      (x.querySelector('pre') || x).querySelectorAll('.chord').forEach(function(e) {
+        var p = parseChord((e.dataset.original || e.textContent).replace(/^\(+/, ''));
+        if (p) c[p.rootIndex] += 1;
+      });
+      return c;
+    }
+    var A = cuenta(a), B = cuenta(b), mejor = 0, puntos = -1;
+    for (var d = 0; d < 12; d++) {
+      var s = 0;
+      for (var i = 0; i < 12; i++) s += Math.min(A[i], B[(i + d) % 12]);
+      if (s > puntos) { puntos = s; mejor = d; }
+    }
+    return mejor;
+  }
+
   // Un semitono más o menos, dando la vuelta en ±11.
   function siguiente(n, paso) { n += paso; return n > 11 ? -11 : n < -11 ? 11 : n; }
 
@@ -298,9 +319,29 @@
     fija: function(id) { var b = document.getElementById('chords-block-' + id); if (b) { b._tono = 0; pintaEtiqueta(b); } },
     siguiente: siguiente,
     acorde: transposeChord,
+    // En qué tono suena la hoja: «MI», «Fa#m»… Con n, en cuál sonaría.
+    nombre: function(id, n) {
+      var b = document.getElementById('chords-block-' + id), t = b ? tonicaDelBloque(b) : '';
+      if (n === undefined) n = b && b._tono || 0;
+      return t && n ? transposeChord(t, n, conBemoles(t, n)) : t;
+    },
+    // Una hoja suelta (texto HTML) transportada: la usa el PDF. `n` son semitonos
+    // respecto de la ficha `id`: si la hoja suelta está en otro tono (la ficha lleva
+    // una corrección en línea), se suma la diferencia. Sale sin atributos de más,
+    // que el analizador del PDF (26d) no reconoce.
+    html: function(html, n, id) {
+      var b = document.createElement('div'), pre = document.createElement('pre');
+      pre.innerHTML = html; b.appendChild(pre);
+      var f = document.getElementById('chords-block-' + id);
+      if (f) n = transposeIndex(n + distancia(b, f), 0);
+      if (n) muestra(b, n > 6 ? n - 12 : n);
+      pre.querySelectorAll('[data-original], [data-hueco]').forEach(function(e) { e.removeAttribute('data-original'); e.removeAttribute('data-hueco'); });
+      return pre.innerHTML;
+    },
     rotulo: transposeLabel,
     tonica: tonica,
-    conBemoles: conBemoles
+    conBemoles: conBemoles,
+    distancia: distancia
   };
 
   // Inject transpose bar into a block
@@ -442,7 +483,7 @@
   document.addEventListener('webkitfullscreenchange', handleFSChange);
   function handleFSChange() {
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-      var fs = document.querySelector('.chords-block.fullscreen');
+      var fs = document.querySelector('.chords-block.fullscreen:not(.mm-acordes)');   // la del Modo Misa la cierra el 46
       if (fs) {
         // Resetear botón Expandir/Restaurar
         var fsBtn = fs.querySelector('.fullscreen-btn');
