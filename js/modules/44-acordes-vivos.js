@@ -5,7 +5,7 @@
  *   @file       js/modules/44-acordes-vivos.js
  *   @brief      Dibujo de cada acorde al pasar el mouse y su sonido al pulsarlo
  *   @project    Cancionero Dominical
- *   @version    v3.6.21
+ *   @version    v3.6.22
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -31,7 +31,8 @@
 
    Y encima, LA FICHA: una sola para toda la página, que se coloca junto al
    acorde. Mouse: aparece al pasar y suena al pulsar. Dedo: un toque hace las
-   dos cosas.
+   dos cosas. Arpegio (v3.6.22): clic derecho, una vuelta; mantener presionado,
+   con mouse o dedo, sigue hasta soltar.
 
    NO modifica los <span class="chord">: ni atributos ni clases. El editor
    (módulo 10), el PDF (26d), la impresión y el transporte (06) leen ese HTML.
@@ -385,11 +386,26 @@
     return ac;
   }
   function callar() {
-    turno++; if (!ac) return; var t = ac.currentTime;
+    turno++; clearInterval(reloj); if (!ac) return; var t = ac.currentTime;
     sonando.forEach(function (v) { try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, .05); v.s.stop(t + .4); } catch (e) { /* ya terminó */ } });
     sonando = [];
   }
   function alturas(trastes, capo) { return pedidas(trastes, capo).map(function (m) { return m.midi; }); }
+
+  /* Una cuerda. Si esa misma cuerda ya sonaba, se corta al volver a pulsarla. */
+  function pulsa(m, cuando, fuerza, deVerdad) {
+    var s = ac.createBufferSource(), g = ac.createGain(), n = notas[m.id], b;
+    if (deVerdad) { s.buffer = n.audio; s.playbackRate.value = m.ritmo; g.gain.value = (m.midi < 50 ? .92 : .8) * fuerza * (.94 + Math.random() * .12); }
+    else { var d = cuerda(m.midi); b = ac.createBuffer(1, d.length, FM); b.getChannelData(0).set(d); s.buffer = b; g.gain.value = (m.midi < 52 ? .62 : .5) * fuerza; }
+    s.connect(g); var fin = deVerdad ? real : entrada;
+    if (ac.createStereoPanner) { var p = ac.createStereoPanner(); p.pan.value = (m.c - 2.5) * .08; g.connect(p); p.connect(fin); } else g.connect(fin);
+    sonando = sonando.filter(function (v) {
+      if (v.c !== m.c) return true;
+      try { v.g.gain.setTargetAtTime(0, cuando, .012); v.s.stop(cuando + .12); } catch (e) { /* ya terminó */ }
+      return false;
+    });
+    s.start(cuando, deVerdad ? n.desde : 0); sonando.push({ s: s, g: g, c: m.c });
+  }
 
   /* Rasgueo hacia abajo con el pulgar: del bajo al agudo, cada cuerda un poco
      después, con la desigualdad de una mano. `tras`: segundos de espera.
@@ -403,14 +419,7 @@
     function suelta() {
       if (mio !== turno) return;
       var deVerdad = listas(), t = ac.currentTime + .012 + (tras || 0);
-      P.forEach(function (m, k) {
-        var s = ac.createBufferSource(), g = ac.createGain(), n = notas[m.id], b;
-        if (deVerdad) { s.buffer = n.audio; s.playbackRate.value = m.ritmo; g.gain.value = (m.midi < 50 ? .92 : .8) * (1 - k * .02) * (.94 + Math.random() * .12); }
-        else { var d = cuerda(m.midi); b = ac.createBuffer(1, d.length, FM); b.getChannelData(0).set(d); s.buffer = b; g.gain.value = (m.midi < 52 ? .62 : .5) * (1 - k * .035); }
-        s.connect(g); var fin = deVerdad ? real : entrada;
-        if (ac.createStereoPanner) { var p = ac.createStereoPanner(); p.pan.value = (m.c - 2.5) * .08; g.connect(p); p.connect(fin); } else g.connect(fin);
-        s.start(t + k * PASO + (k ? Math.random() * .005 : 0), deVerdad ? n.desde : 0); sonando.push({ s: s, g: g });
-      });
+      P.forEach(function (m, k) { pulsa(m, t + k * PASO + (k ? Math.random() * .005 : 0), 1 - k * .02, deVerdad); });
       if (alSonar) alSonar();
     }
     if (listas()) suelta();
@@ -418,7 +427,48 @@
     return true;
   }
 
-  window.PDAcordes = { analiza: analiza, posiciones: posiciones, digitacion: digitacion, tocar: tocar, callar: callar, carga: carga, _sintetiza: sintetiza };
+  /* Arpegio de balada: el pulgar en el bajo y los dedos en las tres agudas, ida y
+     vuelta (p i m a m i). Una vuelta termina con bajo y aguda juntas; en bucle
+     sigue hasta parar(), y lo que suena se apaga solo. Las notas se programan de
+     a poco (120 ms por delante) para poder soltar en cualquier momento.
+     `alPulsar(cuerda)` avisa de cada una, para el dibujo. */
+  var PULSO = .2, reloj = 0;
+  function dibujaArpegio(P) {
+    var ag = P.slice(1).slice(-3), n = ag.length; if (!n) return [[P[0]]];
+    var ida = ag.map(function (m) { return [m]; }), vuelta = ida.slice(1, -1).reverse().concat(n > 1 ? [ida[0]] : []);
+    return [[P[0]]].concat(ida, vuelta);
+  }
+  function arpegiar(trastes, capo, bucle, alPulsar) {
+    if (!audio()) return false;
+    if (ac.state !== 'running') ac.resume();
+    callar(); parar();
+    var mio = turno, P = pedidas(trastes, capo);
+    var listo = function () { return P.every(function (m) { return notas[m.id] && notas[m.id].audio; }); };
+    function empieza() {
+      if (mio !== turno) return;
+      var deVerdad = listo(), V = dibujaArpegio(P), k = 0, t = ac.currentTime + .02, fin = V.length;
+      function sigue() {
+        if (mio !== turno) return parar();
+        while (t < ac.currentTime + .12) {
+          var i = k % V.length, cierre = !bucle && k === fin;
+          (cierre ? [P[0]].concat(P.length > 1 ? [P[P.length - 1]] : []) : V[i]).forEach(function (m) {
+            pulsa(m, t + Math.random() * .006, i === 0 ? 1 : .8 + .06 * (i % 3), deVerdad);
+            if (alPulsar) setTimeout(function () { if (mio === turno) alPulsar(m.c); }, Math.max(0, (t - ac.currentTime) * 1000));
+          });
+          if (cierre) return parar();
+          t += PULSO * (1 + (Math.random() - .5) * .03); k++;
+        }
+      }
+      reloj = setInterval(sigue, 40); sigue();
+    }
+    if (listo()) empieza();
+    else Promise.race([carga(trastes, capo), new Promise(function (f) { setTimeout(f, 900); })]).then(function () { if (!bucle || manteniendo) empieza(); });
+    return true;
+  }
+  function parar() { clearInterval(reloj); reloj = 0; }
+  var manteniendo = false;
+
+  window.PDAcordes = { analiza: analiza, posiciones: posiciones, digitacion: digitacion, tocar: tocar, arpegiar: arpegiar, parar: parar, callar: callar, carga: carga, _sintetiza: sintetiza };
   if (typeof document === 'undefined' || !document.addEventListener) return;
 
   /* ══ LA FICHA ════════════════════════════════════════════════════════════ */
@@ -454,6 +504,8 @@
   var FLECHA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.8 1.8 3.6 6l4.2 4.2"/></svg>';
   var ALTAVOZ = '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="ac-lleno" d="M3 7.6h3.1L10.4 4v12l-4.3-3.6H3z"/><path d="M13 7.3a3.9 3.9 0 0 1 0 5.4M15.4 5a7.1 7.1 0 0 1 0 10"/></svg>';
 
+  var ARPEGIO = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 13.6 7.7 10l4.5-3.6 4.6 3.6"/><g class="ac-lleno"><circle cx="3.2" cy="13.8" r="2"/><circle cx="7.7" cy="10" r="1.7"/><circle cx="12.2" cy="6.2" r="1.7"/><circle cx="16.8" cy="10" r="1.7"/></g></svg>';
+
   function pintaPanel(k) {
     var q = paneles[k], p = q.pos[q.i], el = ficha.querySelectorAll('.ac-panel')[k];
     el.querySelector('.ac-dibujo').innerHTML = dibuja(q.a, p);
@@ -465,7 +517,8 @@
       return '<section class="ac-panel" data-k="' + k + '"><header class="ac-cabeza"><strong class="ac-nombre">' + esc(paneles.length > 1 ? q.a.texto : txt) + '</strong><span class="ac-lectura">' + esc(q.a.lectura) + '</span></header>' +
         '<div class="ac-dibujo"></div><footer class="ac-pie">' +
         (q.pos.length > 1 ? '<span class="ac-pasos"><button type="button" class="ac-paso" data-paso="-1" aria-label="Posición anterior">' + FLECHA + '</button><span class="ac-cuenta" aria-live="polite"></span><button type="button" class="ac-paso ac-sig" data-paso="1" aria-label="Otra posición">' + FLECHA + '</button></span>' : '<span></span>') +
-        '<button type="button" class="ac-oir" aria-label="Escuchar ' + esc(q.a.lectura) + '">' + ALTAVOZ + '</button></footer></section>';
+        '<span class="ac-sonar"><button type="button" class="ac-arpa" title="Arpegio (clic derecho o mantener presionado el acorde)" aria-label="Arpegio de ' + esc(q.a.lectura) + '">' + ARPEGIO + '</button>' +
+        '<button type="button" class="ac-oir" title="Rasgueo" aria-label="Escuchar ' + esc(q.a.lectura) + '">' + ALTAVOZ + '</button></span></footer></section>';
     }).join('') + (capo ? '<p class="ac-capo">Suena con capo en el traste ' + capo + '</p>' : '');
     paneles.forEach(function (q, k) { pintaPanel(k); });
   }
@@ -538,10 +591,58 @@
     if (actual) adelanta(actual);
   }
 
+  function vibra(el, i) {
+    var c = el.querySelectorAll('.ac-cuerda')[i]; if (!c) return;
+    c.style.setProperty('--ac-tras', '0s'); c.classList.remove('ac-pulsada'); void c.getBoundingClientRect(); c.classList.add('ac-pulsada');
+  }
+  function arpegia(k, bucle) {
+    k = k || 0; var q = paneles[k], el = ficha.querySelectorAll('.ac-panel')[k]; if (!q) return;
+    el.querySelectorAll('.ac-cuerda').forEach(function (c) { c.classList.remove('ac-pulsada'); }); el.classList.add('ac-suena');
+    arpegiar(q.pos[q.i].trastes, capo, bucle, function (i) { vibra(el, i); });
+    if (actual) adelanta(actual);
+  }
+
+  /* ── Mantener presionado ──
+     A los 340 ms empieza el arpegio y sigue hasta soltar; ese soltar no cuenta
+     como clic. Moverse más de 10 px (desplazar la página) lo cancela. */
+  var tMant = 0, donde = null, comer = false;
+  function sobre(e) {   /* un acorde de la hoja o del editor, o el dibujo de la ficha */
+    var c = acordeDe(e); if (c) return { acorde: c };
+    var s = ficha && !ficha.hidden && e.target.closest && e.target.closest('.ac-dibujo, .ac-arpa');
+    return s && ficha.contains(s) ? { panel: +s.closest('.ac-panel').dataset.k } : null;
+  }
+  function lanza(que, bucle) {
+    if (que.acorde) { if (!abre(que.acorde)) return false; arpegia(0, bucle); } else arpegia(que.panel, bucle);
+    return true;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    comer = false; clearTimeout(tMant); if (e.button || !e.isPrimary) return;
+    var que = sobre(e); if (!que) return;
+    donde = [e.clientX, e.clientY]; document.documentElement.classList.add('ac-tocando');
+    tMant = setTimeout(function () { tMant = 0; manteniendo = true; comer = true; if (!lanza(que, true)) manteniendo = comer = false; }, 340);
+  });
+  function levanta(e) {
+    clearTimeout(tMant); tMant = 0; document.documentElement.classList.remove('ac-tocando');
+    if (!manteniendo) return; manteniendo = false; parar();
+    /* iPhone no deja sonar hasta que se levanta el dedo por primera vez: si no
+       llegó a oírse, se toca una vuelta ahora. */
+    if (e.type === 'pointerup' && ac && ac.state !== 'running' && actual) { ac.resume(); arpegia(0, false); }
+  }
+  document.addEventListener('pointerup', levanta); document.addEventListener('pointercancel', levanta);
+  document.addEventListener('pointermove', function (e) { if (tMant && Math.abs(e.clientX - donde[0]) + Math.abs(e.clientY - donde[1]) > 10) { clearTimeout(tMant); tMant = 0; } });
+  /* Clic derecho: una vuelta, al instante. Con Mayús sale el menú del navegador. */
+  document.addEventListener('contextmenu', function (e) {
+    if (e.shiftKey) return; var que = sobre(e); if (!que) return;
+    e.preventDefault(); if (manteniendo || tMant || e.pointerType === 'touch') return;
+    lanza(que, false);
+  });
+  document.addEventListener('click', function (e) { if (comer) { comer = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
   function alPulsarFicha(e) {
     var b = e.target.closest('button'), s = e.target.closest('.ac-panel'); if (!s) return;
     var k = +s.dataset.k, q = paneles[k];
     if (b && b.dataset.paso) { q.i = (q.i + +b.dataset.paso + q.pos.length) % q.pos.length; elegida[q.id] = q.i; pintaPanel(k); prepara(); }
+    if (b && b.classList.contains('ac-arpa')) return arpegia(k, false);
     if (b || e.target.closest('.ac-dibujo')) suena(k);
   }
 
@@ -558,7 +659,7 @@
   }
 
   function mira(e) {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || manteniendo) return;
     var c = acordeDe(e);
     if (c) { clearTimeout(tCierra); tCierra = 0; if (c !== actual && c !== espera) { clearTimeout(tAbre); espera = c; tAbre = setTimeout(function () { espera = null; abre(c); }, actual ? 70 : 140); } return; }
     clearTimeout(tAbre); espera = null;

@@ -5,7 +5,7 @@
  *   @file       css/components/acordes-vivos.css
  *   @brief      Ficha con el dibujo de cada acorde (módulo 44)
  *   @project    Cancionero Dominical
- *   @version    v3.6.20
+ *   @version    v3.6.22
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -81,7 +81,7 @@
 
 .ac-pie { display: flex; align-items: center; justify-content: space-between; margin: 0 .55rem .5rem; min-height: 2rem; }
 .ac-pasos { display: inline-flex; align-items: center; }
-.ac-cuenta { min-width: 3.1rem; font: 600 .95rem/1 var(--font-elegant); font-variant-numeric: lining-nums; }
+.ac-cuenta { min-width: 2.9rem; font: 600 .95rem/1 var(--font-elegant); font-variant-numeric: lining-nums; }
 .ac-ficha button { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: background-color var(--duration-fast), scale var(--duration-fast); -webkit-tap-highlight-color: transparent; }
 .ac-ficha button:hover { background: rgba(212, 160, 74, .24); }
 .ac-ficha button:active { scale: .9; }
@@ -89,6 +89,13 @@
 .ac-ficha button svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ac-paso svg { width: .78rem; height: .78rem; }
 .ac-sig svg { transform: scaleX(-1); }
+/* Mientras se mantiene presionado, el sistema no debe seleccionar el texto ni abrir su lupa. */
+html.ac-tocando, html.ac-tocando * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.ac-tocando #chord-editor-textarea { -webkit-user-select: text; user-select: text; }
+.ac-sonar { display: inline-flex; gap: .15rem; }
+.ac-arpa svg { width: 1.2rem; height: 1.2rem; }
+.ac-ficha .ac-arpa svg { stroke-width: 1.1; }
+.ac-arpa .ac-lleno { fill: currentColor; stroke: none; }
 .ac-ficha .ac-oir { background: var(--ac-tinta); color: var(--ac-papel); }
 .ac-ficha .ac-oir:hover { background: var(--theme-song-header-bg-to); }
 .ac-oir svg { width: 1.1rem; height: 1.1rem; }
@@ -112,8 +119,13 @@ html[data-movimiento="no"] :is(.ac-pulsada, .ac-ficha) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .ac-suena .ac-pulsada, .ac-ficha.ac-entra { animation: none; } }
 
 /* Con el dedo, botones más grandes. */
-@media (max-width: 26rem) { .ac-cuerpo:has(.ac-panel + .ac-panel) .ac-panel { width: min(12.4rem, 47vw); } }
 @media (pointer: coarse) {
   .ac-ficha button { width: 2.5rem; height: 2.5rem; }
+  .ac-panel { width: 14.6rem; }
+}
+/* Dos acordes en un celular: caben juntos sin el contador. */
+@media (max-width: 30rem) {
+  .ac-cuerpo:has(.ac-panel + .ac-panel) .ac-panel { width: 47vw; }
+  .ac-cuerpo:has(.ac-panel + .ac-panel) .ac-cuenta { display: none; }
 }
 @media print { .ac-ficha { display: none; } }
