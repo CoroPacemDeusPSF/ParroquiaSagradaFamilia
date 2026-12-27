@@ -1,0 +1,114 @@
+/* ────────────────────────────────────────────────────────────────────────────
+ * Coro Pacem Deus — Parroquia Sagrada Familia
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ *   @file       css/components/acordes-vivos.css
+ *   @brief      Ficha con el dibujo de cada acorde (módulo 44)
+ *   @project    Cancionero Dominical
+ *   @version    v3.6.19
+ *
+ * ────────────────────────────────────────────────────────────────────────────
+ */
+
+/* La cabecera usa los mismos tokens que la cabecera de la ficha del canto, así
+   que cambia sola con el tema (verde todo el año, azul en Navidad). El cuerpo es
+   el papel crema con filete doble dorado de los documentos del coro. */
+
+/* ── El acorde dentro de la hoja ───────────────────────────────────────────
+   Sin mover nada: solo fondo y subrayado, que no ocupan ancho y no descuadran
+   las columnas de la hoja. */
+.chords-block .chord { cursor: pointer; border-radius: 2px; transition: background-color var(--duration-fast) var(--easing-default), box-shadow var(--duration-fast) var(--easing-default); -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) {
+  .chords-block .chord:hover { background-color: rgba(212, 160, 74, .2); box-shadow: 0 0 0 .16em rgba(212, 160, 74, .2); }
+}
+.chords-block .chord:active { background-color: rgba(212, 160, 74, .38); box-shadow: 0 0 0 .16em rgba(212, 160, 74, .38); }
+
+/* ── La ficha ──────────────────────────────────────────────────────────── */
+.ac-ficha {
+  --ac-papel: #FDF9EE;
+  --ac-tinta: var(--theme-song-header-bg-mid);
+  --ac-oro: #D4A04A;
+  --ac-ocre: #7A5A12;
+  position: fixed; z-index: 2147482000; top: 0; left: 0;
+  max-width: calc(100vw - 1rem);
+  color: var(--ac-tinta); background: var(--ac-papel);
+  border: 1px solid var(--ac-oro); border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(20, 16, 6, .22), 0 14px 38px -6px rgba(20, 16, 6, .46);
+  font-family: var(--font-elegant); text-align: center; white-space: normal;
+  user-select: none; -webkit-user-select: none;
+}
+.ac-ficha[hidden] { display: none; }
+.ac-ficha.ac-entra { animation: ac-entra var(--duration-base) var(--easing-out) backwards; transform-origin: var(--ac-pico, 50%) 100%; }
+.ac-ficha.ac-abajo { transform-origin: var(--ac-pico, 50%) 0; }
+@keyframes ac-entra { from { opacity: 0; transform: translateY(5px) scale(.965); } }
+.ac-ficha.ac-abajo.ac-entra { animation-name: ac-entra-abajo; }
+@keyframes ac-entra-abajo { from { opacity: 0; transform: translateY(-5px) scale(.965); } }
+
+.ac-pico { position: absolute; left: var(--ac-pico, 50%); bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: var(--ac-papel); border: solid var(--ac-oro); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.ac-abajo .ac-pico { bottom: auto; top: -7px; background: var(--theme-song-header-bg-from); border-width: 1px 0 0 1px; }
+
+.ac-cuerpo { position: relative; z-index: 1; display: grid; grid-auto-flow: column; justify-content: center; border-radius: 5px; overflow: clip; background: var(--ac-papel); }
+.ac-panel { display: flex; flex-direction: column; width: 12.4rem; }
+.ac-panel + .ac-panel { border-left: 1px solid rgba(200, 148, 60, .45); }
+
+.ac-cabeza { padding: .6rem .7rem .55rem; background: linear-gradient(135deg, var(--theme-song-header-bg-from), var(--theme-song-header-bg-mid) 55%, var(--theme-song-header-bg-to)); border-bottom: 2px solid var(--ac-oro); }
+/* EB Garamond y no Cinzel: sus minúsculas son versalitas y «FAm7» se leería «FAM7». */
+.ac-nombre { display: block; font: 600 1.62rem/1.05 var(--font-classical); font-variant-numeric: lining-nums; letter-spacing: .01em; color: var(--theme-song-header-title); overflow-wrap: anywhere; }
+.ac-lectura { display: block; margin-top: .18rem; font: italic 500 .95rem/1.2 var(--font-elegant); color: var(--theme-song-header-moment); text-wrap: balance; }
+
+.ac-dibujo { flex: 1; margin: .35rem .35rem 0; cursor: pointer; }
+.ac-diapason { display: block; width: 11.4rem; max-width: 100%; height: auto; margin: 0 auto; overflow: visible; }
+.ac-diapason path { fill: none; stroke: currentColor; }
+.ac-traste { stroke-width: 1; opacity: .38; }
+.ac-diapason .ac-cejuela { stroke-width: 4.4; opacity: 1; stroke-linecap: round; }
+.ac-cuerda { opacity: .62; }
+.ac-diapason .ac-muda { stroke-width: 1.5; stroke-linecap: round; opacity: .5; }
+.ac-aire { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.ac-aire.ac-raiz { fill: var(--ac-oro); stroke: var(--ac-ocre); }
+.ac-dedo, .ac-ceja { fill: var(--ac-tinta); }
+.ac-dedo.ac-raiz { fill: var(--ac-oro); stroke: var(--ac-ocre); stroke-width: 1; }
+.ac-diapason text { fill: currentColor; text-anchor: middle; }
+.ac-cifra { font: 600 10.5px var(--font-body); fill: var(--ac-papel) !important; }
+.ac-cifra.ac-raiz { fill: #2A1D04 !important; }
+.ac-num { font: 600 11px var(--font-classical); font-variant-numeric: lining-nums; }
+.ac-nota { font: 600 7.7px var(--font-body); opacity: .82; }
+.ac-nota.ac-raiz { fill: var(--ac-ocre) !important; opacity: 1; }
+
+.ac-pie { display: flex; align-items: center; justify-content: space-between; margin: 0 .55rem .5rem; min-height: 2rem; }
+.ac-pasos { display: inline-flex; align-items: center; }
+.ac-cuenta { min-width: 3.1rem; font: 600 .95rem/1 var(--font-elegant); font-variant-numeric: lining-nums; }
+.ac-ficha button { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: background-color var(--duration-fast), scale var(--duration-fast); -webkit-tap-highlight-color: transparent; }
+.ac-ficha button:hover { background: rgba(212, 160, 74, .24); }
+.ac-ficha button:active { scale: .9; }
+.ac-ficha button:focus-visible { outline: 2px solid var(--ac-oro); outline-offset: 1px; }
+.ac-ficha button svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ac-paso svg { width: .78rem; height: .78rem; }
+.ac-sig svg { transform: scaleX(-1); }
+.ac-ficha .ac-oir { background: var(--ac-tinta); color: var(--ac-papel); }
+.ac-ficha .ac-oir:hover { background: var(--theme-song-header-bg-to); }
+.ac-oir svg { width: 1.1rem; height: 1.1rem; }
+.ac-oir .ac-lleno { fill: currentColor; stroke: none; }
+
+.ac-capo { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: .32rem .6rem .38rem; border-top: 1px solid rgba(200, 148, 60, .45); font: italic 500 .9rem/1.2 var(--font-elegant); color: var(--ac-ocre); }
+
+/* ── Las cuerdas vibran al sonar ───────────────────────────────────────── */
+.ac-suena .ac-pulsada { animation: ac-vibra 1.15s linear var(--ac-tras, 0s) backwards; }
+@keyframes ac-vibra {
+  0%  { transform: none; opacity: .62; }
+  3%  { transform: translateX(1.5px); opacity: 1; }
+  8%  { transform: translateX(-1.4px); } 13% { transform: translateX(1.25px); }
+  19% { transform: translateX(-1.1px); } 25% { transform: translateX(.95px); }
+  32% { transform: translateX(-.8px); }  40% { transform: translateX(.62px); }
+  49% { transform: translateX(-.46px); } 59% { transform: translateX(.32px); opacity: .85; }
+  70% { transform: translateX(-.2px); }  82% { transform: translateX(.1px); }
+  100% { transform: none; opacity: .62; }
+}
+html[data-movimiento="no"] :is(.ac-pulsada, .ac-ficha) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ac-suena .ac-pulsada, .ac-ficha.ac-entra { animation: none; } }
+
+/* Con el dedo, botones más grandes. */
+@media (max-width: 26rem) { .ac-cuerpo:has(.ac-panel + .ac-panel) .ac-panel { width: min(12.4rem, 47vw); } }
+@media (pointer: coarse) {
+  .ac-ficha button { width: 2.5rem; height: 2.5rem; }
+}
+@media print { .ac-ficha { display: none; } }
