@@ -6,7 +6,7 @@
  *   @brief      Lit-card: domingo actual, ciclo, evangelio, salmo (cálculo automático)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26
+ *   @version    v3.6.26r4
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -331,6 +331,8 @@
     h+='<div class="lit-gospel"><span class="lit-color-dot" style="background:'+(COL[lit.c]||'#F5F5F0')+'"></span>Evangelio: '+lit.ev+'</div>';
     h+='<div class="lit-theme">\u00ab'+lit.tema+'\u00bb</div>';
     var dd=parseInt(key.slice(8,10)),mm=parseInt(key.slice(5,7)),yyyy=key.slice(0,4);
+    /* dominicos.org sigue el calendario de España, donde la Epifanía es siempre el 6 de enero. */
+    if(lit.n==='Epifanía del Señor'){dd=6;mm=1;}
     card.setAttribute('onclick','window.open("https://www.dominicos.org/predicacion/homilia/'+dd+'-'+mm+'-'+yyyy+'/lecturas/#:~:text=Salmo","_blank")');
     card.title='Ver lecturas del domingo';
     card.innerHTML=h;setTimeout(function(){card.classList.add('lit-visible');},50);
