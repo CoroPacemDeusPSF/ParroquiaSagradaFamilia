@@ -6,7 +6,7 @@
  *   @brief      Modo Misa: el SetList de corrido, solo letras o solo acordes
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26r1
+ *   @version    v3.6.26r5
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -219,7 +219,7 @@
       caja.appendChild(h('p', '', sinRed ? 'No se pudo leer el SetList. Revisa tu conexión.' : 'Aparecerán aquí en cuanto el director arme el SetList.'));
     } else {
       caja.appendChild(h('h2', '', '¿Cómo participas hoy?'));
-      [['cantante', 'Cantante', 'Solo las letras', 'canta'], ['musico', 'Músico', 'Solo los acordes, en el tono de la semana', 'toca']].forEach(function (r) {
+      [['cantante', 'Cantante', 'Solo las letras', 'canta'], ['musico', 'Músico', 'La letra con sus acordes, en el tono de la semana', 'toca']].forEach(function (r) {
         var b = boton('mm-rol' + (pref.rol === r[0] ? ' es-ultimo' : ''), 'rol', '', r[3]), t = h('span', 'mm-rol-txt');
         b.dataset.rol = r[0];
         t.appendChild(h('strong', '', r[1])); t.appendChild(h('span', '', r[2])); b.appendChild(t);
