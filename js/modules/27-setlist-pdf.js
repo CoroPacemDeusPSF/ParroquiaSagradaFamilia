@@ -6,7 +6,7 @@
  *   @brief      Orquestación: genera PDF vectorial del SetList y lo abre en el visor
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26
+ *   @version    v3.6.26r3
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -264,7 +264,7 @@
 
   /* ── Orden litúrgico canónico — lo usamos para ordenar el SetList ────── */
   var MOMENT_ORDER = [
-    'Entrada', 'Piedad', 'Gloria', 'Salmo',
+    'Entrada', 'Piedad', 'Gloria',
     'Aclamación del Evangelio', 'Aleluya', 'Evangelio',
     'Ofertorio', 'Santo', 'Cordero de Dios', 'Cordero',
     'Comunión', 'Acción de Gracias', 'Adoración/Reflexión',

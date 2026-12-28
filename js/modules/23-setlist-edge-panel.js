@@ -6,7 +6,7 @@
  *   @brief      Panel SetList lateral (próximo domingo, Firebase, drag & drop)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26
+ *   @version    v3.6.26r3
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -100,7 +100,6 @@
     { id: 'entrada-2',  label: 'Entrada',   sub: '2' },
     { id: 'piedad',     label: 'Piedad',    defaultEmpty: true },
     { id: 'gloria',     label: 'Gloria',    defaultEmpty: true,  liturgical: 'gloria' },
-    { id: 'salmo',      label: 'Salmo',     defaultEmpty: true },
     { id: 'evangelio',  label: 'Evangelio', defaultEmpty: true,  liturgical: 'aleluya' },
     { id: 'ofertorio-1',label: 'Ofertorio', defaultEmpty: true },
     { id: 'ofertorio-2',label: 'Ofertorio', sub: '2' },
@@ -121,7 +120,6 @@
     'Entrada':   'sec-entrada',
     'Piedad':    'sec-piedad',
     'Gloria':    'sec-gloria',
-    'Salmo':     'sec-navidad-salmo',   /* de momento, los salmos cantados están en Navidad */
     'Evangelio': 'sec-aleluya',
     'Ofertorio': 'sec-ofertorio',
     'Santo':     'sec-santo',
@@ -143,7 +141,6 @@
     'Entrada': 'entrada',
     'Piedad': 'piedad',
     'Gloria': 'gloria',
-    'Salmo': 'salmo',
     'Aleluya': 'evangelio',
     'Aclamación del Evangelio': 'evangelio',
     'Ofertorio': 'ofertorio',
