@@ -6,7 +6,7 @@
  *   @brief      Modo Misa: el SetList de corrido, solo letras o solo acordes
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26
+ *   @version    v3.6.26r1
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -38,8 +38,13 @@
      - El tono de la semana es el campo `tono` de la casilla del SetList
        (semitonos). Lo fija un administrador con Edición encendida, desde aquí.
 
-   Lo recordado es del equipo, no de Firebase: papel, tamaño de letra
+   Lo recordado es del equipo, no de Firebase: papel y tamaño de cada canto
    (localStorage.pdMisa) y por dónde iba (sessionStorage.pdMisa).
+
+   EL TAMAÑO ES DE CADA CANTO (Renzo, 27-dic-2026: «el zoom debe ser
+   independiente por cada canción»). pref.zoom[cpd] = { a: acordes, l: letra },
+   en rem; sin entrada, el tamaño normal. Queda guardado en el equipo: lo que se
+   ajusta en el ensayo sirve en la Misa y la próxima vez que se cante.
    ============================================================================ */
 
 (function () {
@@ -48,8 +53,8 @@
   var ID = 'misa', VIGENCIA = 4 * 3600000;
   var mm = null, pastilla = null;             // la vista y el botón de volver
   var cantos = [], i = 0, extra = null;       // extra: canto fuera del SetList
-  var rol = '', tonos = {}, zoom = 0;
-  var pref = lee(localStorage) || {};         // { rol, letra }
+  var rol = '', tonos = {}, LETRA = 1.35;
+  var pref = lee(localStorage) || {};         // { rol, zoom }
   var pantallaMia = false;
 
   function lee(a) { try { return JSON.parse(a.getItem('pdMisa') || 'null'); } catch (e) { return null; } }
@@ -246,10 +251,7 @@
 
   function limpiaHoja() {
     var b = document.getElementById('chords-block-' + ID);
-    if (b) {
-      if (b._cfWrapper) zoom = parseFloat(b._cfWrapper.style.getPropertyValue('--cf-fs')) || 0;
-      if (window.exitChordFit) window.exitChordFit(b);
-    }
+    if (b && window.exitChordFit) window.exitChordFit(b);
     q('.mm-hoja').textContent = ''; q('.mm-ajustes').textContent = '';
     cierraLista();
   }
@@ -294,10 +296,23 @@
     ponLetra(0);
   }
   function ponLetra(paso) {
-    pref.letra = Math.min(3, Math.max(1, Math.round(((pref.letra || 1.35) + paso) * 100) / 100));
-    if (paso) escribe(localStorage, pref);
-    mm.style.setProperty('--mm-letra', pref.letra + 'rem');
+    var cpd = actual().cpd, n = Math.min(3, Math.max(1, Math.round(((zoomDe(cpd).l || LETRA) + paso) * 100) / 100));
+    if (paso) guardaZoom(cpd, 'l', n === LETRA ? 0 : n);
+    mm.style.setProperty('--mm-letra', n + 'rem');
   }
+
+  /* El tamaño de cada canto. 0 = el normal: se borra la entrada. */
+  var porEscribir = 0;
+  function zoomDe(cpd) { return (pref.zoom && pref.zoom[cpd]) || {}; }
+  function guardaZoom(cpd, que, n) {
+    var z = pref.zoom || (pref.zoom = {}), c = z[cpd] || (z[cpd] = {});
+    if (n) c[que] = Math.round(n * 1000) / 1000; else delete c[que];
+    if (!c.a && !c.l) delete z[cpd];
+    clearTimeout(porEscribir);                 // el pellizco avisa en cada movimiento
+    porEscribir = setTimeout(escribeZoom, 200);
+  }
+  function escribeZoom() { if (porEscribir) { clearTimeout(porEscribir); porEscribir = 0; escribe(localStorage, pref); } }
+  window.addEventListener('pagehide', escribeZoom);
 
   function acordes(f, c) {
     var id = did(f), T = window.PDTono, orig = f.querySelector('.chords-block');
@@ -312,7 +327,8 @@
     /* El tono: el que se cambió en esta Misa; si no, el de la semana; si no, el
        que la persona ya tenía puesto en la ficha. */
     var k = c.id + ':' + c.cpd, n = tonos[k] !== undefined ? tonos[k] : c.tono !== undefined ? c.tono : T.de(id);
-    b._cfInicial = zoom; b._cfMedir = true;
+    b._cfInicial = zoomDe(c.cpd).a || 0; b._cfMedir = true;
+    b._cfAlZoom = function (fs) { guardaZoom(c.cpd, 'a', fs); };
     T.pon(ID, n);
     window.enterChordFit(b);
 

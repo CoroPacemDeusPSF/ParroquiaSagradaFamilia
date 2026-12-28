@@ -6,7 +6,7 @@
  *   @brief      Paginación horizontal de acordes en fullscreen + pinch zoom
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26
+ *   @version    v3.6.26r1
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -399,6 +399,7 @@
     function applyFs(fs) {
       currentFs = fs;
       wrapper.style.setProperty('--cf-fs', fs.toFixed(3) + 'rem');
+      if (block._cfAlZoom) block._cfAlZoom(fs === baseFs ? 0 : fs);
       if (block._cfLineas) { pideRecolocar(block); return; }
       // Tras el reflow del browser, recalcular UI (numPages cambia)
       requestAnimationFrame(function () {
@@ -464,6 +465,7 @@
     function applyFs(fs) {
       currentFs = Math.min(PINCH_FS_MAX, Math.max(PINCH_FS_MIN, fs));
       wrapper.style.setProperty('--cf-fs', currentFs.toFixed(3) + 'rem');
+      if (block._cfAlZoom) block._cfAlZoom(currentFs === baseFs ? 0 : currentFs);
       if (block._cfLineas) { pideRecolocar(block); return; }
       requestAnimationFrame(function () {
         requestAnimationFrame(function () { updateUI(block); });
@@ -900,7 +902,7 @@
     var availW = block.clientWidth || window.innerWidth;
     var cols   = pickCols(availW);
     wrapper.style.setProperty('--cf-cols', cols);
-    var fs0    = block._cfInicial || FS_DEFAULT;   // el Modo Misa conserva el zoom de un canto a otro
+    var fs0    = block._cfInicial || FS_DEFAULT;   // el Modo Misa recuerda el zoom de cada canto (y lo anota con _cfAlZoom)
     wrapper.style.setProperty('--cf-fs', fs0.toFixed(3) + 'rem');
 
     // Guardar referencias para que las funciones helper accedan
