@@ -6,7 +6,7 @@
  *   @brief      Memoria del coro: cuándo y cuántas veces se cantó cada canto
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26
+ *   @version    v3.6.26r6
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -18,7 +18,13 @@
    No escribe nada ni guarda copia en el equipo: se lee al entrar en Modo Coro y
    vive en memoria.
 
-   DÓNDE SE VE (solo en Modo Coro, que incluye Edición)
+   QUIÉN LA VE (Renzo, 28-dic-2026: «Memoria solo para los admins»)
+     Solo con sesión de administrador confirmada (AuthGate.isAdmin). Entonces
+     <html> lleva data-admin="si", y de eso depende el CSS. El SDK de Google no se
+     descarga para averiguarlo salvo en un equipo donde ya entró un administrador
+     (localStorage.pdMemoria). Oculta la vista; /setlist sigue siendo público.
+
+   DÓNDE SE VE (en Modo Coro, que incluye Edición)
      - En la ficha de cada canto: «Cantado hace 3 semanas · 8 veces desde abril».
      - Al agregar un canto al SetList, lo mismo dentro del diálogo.
      - «Memoria del coro», en el panel del SetList: más cantados, para rescatar
@@ -113,6 +119,7 @@
   var VISTAS = [['mas', 'Más cantados'], ['rescate', 'Para rescatar'], ['nunca', 'Sin estrenar']];
 
   function abre() {
+    if (!admin) return;
     if (caja) return;
     volver = document.activeElement;
     caja = h('div', 'mem', '', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'mem-titulo' });
@@ -180,8 +187,31 @@
 
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-action="memoria-abre"]')) abre(); });
 
-  /* Se lee al entrar en Modo Coro, no antes: el feligrés no la necesita. */
-  function mira() { if (!datos && document.body.classList.contains('rehearsal-mode')) lee().catch(function () {}); }
+  /* ── Solo administradores ────────────────────────────────────────────── */
+  var admin = false, preguntado = false;
+  function marca(v) { try { if (v) localStorage.setItem('pdMemoria', '1'); else localStorage.removeItem('pdMemoria'); } catch (e) { /* modo privado */ } }
+  function marcado() { try { return localStorage.getItem('pdMemoria') === '1'; } catch (e) { return false; } }
+  function pon(v) {
+    admin = v;
+    if (v) document.documentElement.dataset.admin = 'si'; else { delete document.documentElement.dataset.admin; if (caja) cierra(); }
+    if (v) mira();
+  }
+  if (window.AuthGate && window.AuthGate.onAuthChange) {
+    window.AuthGate.onAuthChange(function (u) {
+      if (!u) { if (admin) marca(false); pon(false); return; }
+      window.AuthGate.isAdmin().then(function (ok) { marca(ok); pon(ok); }, function () { pon(false); });
+    });
+  }
+
+  /* Se lee al entrar en Modo Coro, no antes. */
+  function mira() {
+    if (!document.body.classList.contains('rehearsal-mode')) return;
+    if (!admin) {
+      if (!preguntado && marcado() && window.AuthGate && window.AuthGate.isAdmin) { preguntado = true; window.AuthGate.isAdmin().then(function (ok) { marca(ok); pon(ok); }, function () {}); }
+      return;
+    }
+    if (!datos) lee().catch(function () {});
+  }
   new MutationObserver(mira).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   mira();
 

@@ -6,7 +6,7 @@
  *   @brief      Panel SetList lateral para Bodas — picker de fecha, slots opcionales, Firebase
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8r7
+ *   @version    v3.6.26r6
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -991,7 +991,7 @@
       var now = Date.now();
       if (now - (saveSlot._lastWarn || 0) > 4000) {
         saveSlot._lastWarn = now;
-        alert('No se pudo guardar en la nube. Verifica que la sesión del director esté iniciada.');
+        alert('No se pudo guardar en la nube. Verifica que la sesión del coordinador esté iniciada.');
       }
     });
   }

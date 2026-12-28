@@ -3,7 +3,7 @@
      @brief      Modo Misa (módulo 46): letras o acordes del SetList, de corrido
      @author     Renzo Núñez Berdejo
      @project    Cancionero Dominical
-     @version    v3.6.26
+     @version    v3.6.26r6
    ────────────────────────────────────────────────────────────────────────────
    Fondo oscuro cálido: en el templo no deslumbra ni distrae. Sin animaciones.
    Los toques miden al menos 44 px. Contraste medido sobre --mm-fondo:
@@ -260,6 +260,7 @@ body:is(.novios-mode, .wedding-mode) .mm-volver { display: none; }
 .sl-misa svg { width: 15px; height: 15px; flex-shrink: 0; }
 .sl-misa .sl-misa-abre { color: #FFF; background: #2B2118; border-color: #2B2118; }
 .sl-misa .sl-misa-abre:hover { background: #403123; }
+html:not([data-admin="si"]) .sl-misa .sl-memoria-abre,
 body:not(.rehearsal-mode) .sl-misa .sl-memoria-abre { display: none; }
 .sl-tono { flex-shrink: 0; padding: .05rem .4rem; border: 1px solid #B08030; border-radius: .6rem; font-family: 'EB Garamond', serif; font-size: .74rem; font-weight: 600; color: #6E4B12; }
 body:is(.novios-mode, .wedding-mode) .pd-mode-misa { display: none; }

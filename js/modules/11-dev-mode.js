@@ -7,7 +7,7 @@
  *               sesión de administrador obligatoria
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.8
+ *   @version    v3.6.26r6
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -77,7 +77,7 @@
     }
 
     return window.AuthGate.requireAuth(null, {
-      message: 'El modo Edición requiere iniciar sesión con la cuenta del director.'
+      message: 'El modo Edición requiere iniciar sesión con la cuenta del coordinador.'
     }).then(function() {
       return window.AuthGate.isAdmin();
     }).then(function(ok) {

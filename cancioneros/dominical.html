@@ -153,7 +153,7 @@
   }catch(e){/* si algo falla aquí, el módulo 36 hace su trabajo igual */}
 })();
 </script>
-<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.26r5">
+<link rel="stylesheet" href="../css/dominical.bundle.css?v=3.6.26r6">
 <!-- flatpickr (date picker) — cargado desde cdnjs. v3.6.0r3 reemplazó
      el rodillo custom buggy por esta librería madura (~30KB, MIT). -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
@@ -297,7 +297,7 @@
           </svg>
           <span class="pd-mode-item-txt">
             <span class="pd-mode-item-name">Coro</span>
-            <span class="pd-mode-item-desc">Videos de referencia y memoria del coro</span>
+            <span class="pd-mode-item-desc">Videos de referencia para ensayar</span>
           </span>
           <svg class="pd-mode-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="20 6 9 17 4 12"/>
@@ -313,7 +313,7 @@
             <span class="pd-mode-item-name">Bodas</span>
             <!-- Región viva: aquí aparece "Conectando…" mientras se comprueba
                  la sesión, y la fecha del evento cuando hay uno activo. -->
-            <span class="pd-mode-item-desc" id="pd-mode-bodas-desc" aria-live="polite">SetList de bodas. Solo el director</span>
+            <span class="pd-mode-item-desc" id="pd-mode-bodas-desc" aria-live="polite">SetList de bodas. Solo el coordinador</span>
           </span>
           <svg class="pd-mode-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="4" y="11" width="16" height="10" rx="2"/>
@@ -365,7 +365,7 @@
           </svg>
           <span>Iniciar sesión</span>
         </button>
-        <p class="pd-mode-hint">Solo el director necesita iniciar sesión</p>
+        <p class="pd-mode-hint">Solo el coordinador necesita iniciar sesión</p>
 
         <!-- Visible con data-session="user" o "admin" -->
         <div class="pd-mode-user"><span class="pd-mode-user-email"></span></div>
@@ -713,7 +713,7 @@
 
   <div class="ceremony-cover">
     <div class="ceremony-icon" id="pd-coro-trigger"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 4L12 24v32h40V24L32 4z"/><line x1="32" y1="4" x2="32" y2="18"/><line x1="26" y1="12" x2="38" y2="12"/><rect x="24" y="38" width="16" height="18" rx="8"/><path d="M12 56h40"/></svg></div>
-    <span class="cancionero-version">v3.6.26r5</span>
+    <span class="cancionero-version">v3.6.26r6</span>
     <p class="ceremony-eyebrow ceremony-eyebrow--script">Coro Pacem Deus</p>
     <h2 class="ceremony-title">Cancionero Dominical</h2>
     <p class="ceremony-date">Parroquia de la Sagrada Familia</p>
@@ -792,7 +792,7 @@
      v3.6.8: además comprueba permisos de administrador (AuthGate.isAdmin),
      de lo que dependen el Modo Bodas y la capa de Edición. -->
 <script src="../js/modules/35-firebase-auth.js?v=3.6.12"></script>
-<script src="../js/modules/11-dev-mode.js?v=3.6.12"></script>
+<script src="../js/modules/11-dev-mode.js?v=3.6.26r6"></script>
 
 <script src="../js/modules/12-chord-fullscreen-fit.js?v=3.6.26r1"></script>
 <script src="../js/modules/12d-fullscreen-diag.js?v=3.6.17"></script>
@@ -886,7 +886,7 @@
 <!-- v3.6.0r2: módulo 31 ANTES del 30 para que el flag window.PD_NOVIOS_MODE
      esté seteado cuando el 30 elige su backend storage (Firebase o localStorage). -->
 <script src="../js/modules/31-setlist-novios.js?v=3.6.8r7"></script>
-<script src="../js/modules/30-setlist-bodas.js?v=3.6.8r7"></script>
+<script src="../js/modules/30-setlist-bodas.js?v=3.6.26r6"></script>
 <!-- v3.6.6: PDF Bodas — módulo 32 (orquestador) y 33 (importador).
      32 reusa PDFBuilder (módulo 26e) para generar el PDF; 33 lee
      metadata embebida y escribe a Firebase. 33 depende de window.SLB
@@ -899,7 +899,7 @@
      Carga después de 05/11/29/30/33 (consume RehearsalMode, DevMode,
      WeddingMode, AuthGate y SLB) y ANTES del 28, que en Modo Novios limpia
      las clases de modo al final. -->
-<script src="../js/modules/34-mode-switcher.js?v=3.6.26"></script>
+<script src="../js/modules/34-mode-switcher.js?v=3.6.26r6"></script>
 
 <!-- ══ MODO NOVIOS (v3.5.0) ══
      Activación vía URL params (?modo=novios&pin=CPD2026), SIN localStorage.
@@ -913,8 +913,8 @@
      Después del 28: miran si el Modo Novios quedó puesto. Usan 06, 12, 16, 21
      y 23. El 46 pide la pantalla al 45. -->
 <script src="../js/modules/45-pantalla-activa.js?v=3.6.26"></script>
-<script src="../js/modules/46-modo-misa.js?v=3.6.26r5"></script>
-<script src="../js/modules/47-memoria-coro.js?v=3.6.26"></script>
+<script src="../js/modules/46-modo-misa.js?v=3.6.26r6"></script>
+<script src="../js/modules/47-memoria-coro.js?v=3.6.26r6"></script>
 
 <!-- ══ REGISTRO DE VISITAS (v3.6.10) ══
      Alimenta la página Sistema (sistema.html). Va el último: observa a los

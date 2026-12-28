@@ -7,7 +7,7 @@
  *               de modos, bloque de cuenta e interruptor de Edición
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26
+ *   @version    v3.6.26r6
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -88,8 +88,8 @@
   var MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun',
                       'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-  var MSG_BODAS = 'El Modo Bodas es privado. Inicia sesión con la cuenta del director.';
-  var MSG_LOGIN = 'Solo el director necesita iniciar sesión.';
+  var MSG_BODAS = 'El Modo Bodas es privado. Inicia sesión con la cuenta del coordinador.';
+  var MSG_LOGIN = 'Solo el coordinador necesita iniciar sesión.';
   var TXT_BUSY  = 'Conectando…';
 
   // ── REFERENCIAS AL DOM ────────────────────────────────────────────────

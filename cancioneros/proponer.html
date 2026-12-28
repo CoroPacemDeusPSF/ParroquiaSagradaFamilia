@@ -656,7 +656,7 @@ code{ font-family:var(--f-mono); font-size:.82rem; background:rgba(255,255,255,.
     <div class="pb-head">
       <div class="eyebrow">Cancionero Dominical</div>
       <h1>Proponer un canto</h1>
-      <p class="lead">Se guarda solo mientras escribes. Al enviarlo, el director lo revisa antes de publicarlo en el cancionero.</p>
+      <p class="lead">Se guarda solo mientras escribes. Al enviarlo, el coordinador lo revisa antes de publicarlo en el cancionero.</p>
     </div>
     <div class="pb-stepper">
       <div class="stp" id="stepper" role="list"></div>
@@ -1761,12 +1761,12 @@ function songCard(opts){
 function step5(){
   if(S.enviado){
     return '<div class="narrow"><div class="card fade-in"><div class="sent"><span class="sent-i">' + ico('check') + '<\/span>' +
-      '<h3>Enviado<\/h3><p>El director recibirá tu propuesta «' + esc(S.titulo) + '».<\/p>' +
+      '<h3>Enviado<\/h3><p>El coordinador recibirá tu propuesta «' + esc(S.titulo) + '».<\/p>' +
       '<button type="button" class="btn btn-gold" data-act="otro">' + ico('plus') + 'Proponer otro canto<\/button><\/div><\/div><\/div>';
   }
   var cl = checklist(), h = [], i;
   h.push('<div class="narrow-plus"><div class="card fade-in"><div class="card-h">Revisión y envío</div>');
-  h.push('<p class="card-sub">Última mirada antes de que el director lo reciba.</p>');
+  h.push('<p class="card-sub">Última mirada antes de que el coordinador lo reciba.</p>');
 
   h.push('<div class="fld"><span class="lbl">Lista de comprobación<\/span>');
   for(i=0;i<cl.length;i++){
@@ -1779,10 +1779,10 @@ function step5(){
   h.push('<div class="prev-wrap"><span class="lbl">Así se verá en el cancionero<\/span>' + songCard() + '<\/div>');
 
   h.push('<div class="fld"><label class="lbl" for="f-msg">Mensaje para el revisor (opcional)<\/label>' +
-    '<textarea id="f-msg" rows="3" data-model="mensaje" placeholder="Cuéntale al director lo que debe saber: de dónde sacaste la letra, si los acordes son tuyos…">' + esc(S.mensaje) + '<\/textarea><\/div>');
+    '<textarea id="f-msg" rows="3" data-model="mensaje" placeholder="Cuéntale al coordinador lo que debe saber: de dónde sacaste la letra, si los acordes son tuyos…">' + esc(S.mensaje) + '<\/textarea><\/div>');
 
   h.push('<div class="rule"></div><div class="fld"><span class="lbl">Qué pasa después<\/span><div class="flow">' +
-    '<div class="flow-i">' + ico('eye') + '<span>El director lo revisa<\/span><\/div>' +
+    '<div class="flow-i">' + ico('eye') + '<span>El coordinador lo revisa<\/span><\/div>' +
     '<div class="flow-i">' + ico('book') + '<span>Se publica en el cancionero<\/span><\/div>' +
     '<div class="flow-i">' + ico('star') + '<span>Aparece con la estrella de nuevo durante 60 días<\/span><\/div><\/div>');
   h.push('<div class="sysdata">' +
@@ -1801,7 +1801,7 @@ function renderActionBar(){
   var box = el('abar-in');
   if(VIEW === 'rev'){
     if(RV.open){
-      box.innerHTML = '<span class="save" id="save-rv"><span class="save-dot"></span>Decisión del director<\/span>' +
+      box.innerHTML = '<span class="save" id="save-rv"><span class="save-dot"></span>Decisión del coordinador<\/span>' +
         '<span class="abar-btns">' +
         '<button type="button" class="btn btn-line" data-act="rv-devolver">Devolver con comentario<\/button>' +
         '<button type="button" class="btn btn-sage" data-act="rv-aprobar">' + ico('check') + 'Aprobar<\/button><\/span>';

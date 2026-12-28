@@ -6,7 +6,7 @@
  *   @brief      Modo Misa: el SetList de corrido, solo letras o solo acordes
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.26r5
+ *   @version    v3.6.26r6
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -216,7 +216,7 @@
       caja.appendChild(h('p', '', 'Buscando los cantos de este domingo…'));
     } else if (!cantos.length) {
       caja.appendChild(h('h2', '', 'Todavía no hay cantos para este domingo'));
-      caja.appendChild(h('p', '', sinRed ? 'No se pudo leer el SetList. Revisa tu conexión.' : 'Aparecerán aquí en cuanto el director arme el SetList.'));
+      caja.appendChild(h('p', '', sinRed ? 'No se pudo leer el SetList. Revisa tu conexión.' : 'Aparecerán aquí en cuanto el coordinador arme el SetList.'));
     } else {
       caja.appendChild(h('h2', '', '¿Cómo participas hoy?'));
       [['cantante', 'Cantante', 'Solo las letras', 'canta'], ['musico', 'Músico', 'La letra con sus acordes, en el tono de la semana', 'toca']].forEach(function (r) {
