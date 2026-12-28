@@ -6,7 +6,7 @@
  *   @brief      Modal de búsqueda con índice invertido del cancionero
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.2.46
+ *   @version    v3.6.26r2
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -16,7 +16,8 @@
    ============================================================================
    Búsqueda — modal con autocompletado de cantos
 
-   window.PDSearch — abre modal con input, busca en títulos y momentos.
+   window.PDSearch — abre modal con input, busca en los títulos y, desde
+   v3.6.26r2, también en la letra («mucha gente recuerda un verso, no el nombre»).
 
    ORDEN DE CARGA: posición 24 de 24 (orden DOM original).
    El orden importa: este script puede depender de globals definidos por
@@ -74,44 +75,88 @@
     songs.push({ title: title, moment: moment, cpd: cpd, anchorId: anchorId, card: card });
   });
 
-  /* ── Normalize for search (remove accents) ── */
-  function norm(s) {
-    return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  /* ── Lo que se compara (v3.6.26r2) ──
+     Sin tildes, mayúsculas ni signos: «nada te turbe nada te espante» encuentra
+     «Nada te turbe, nada te espante». `en[i]` es el lugar del texto original de
+     cada letra comparada, para poder mostrar el verso tal como está escrito. */
+  function llano(s) {
+    var t = '', en = [], c;
+    s = s.normalize('NFC');
+    for (var i = 0; i < s.length; i++) {
+      c = s.charAt(i).normalize('NFD').charAt(0).toLowerCase();
+      if (/[a-z0-9]/.test(c)) { t += c; en.push(i); }
+      else if (t && t.charAt(t.length - 1) !== ' ') { t += ' '; en.push(i); }
+    }
+    return { s: s, t: t, en: en };
   }
 
-  /* ── Render results ── */
-  function render(query) {
-    var q = norm(query);
-    var filtered = q ? songs.filter(function(s) {
-      return norm(s.title).indexOf(q) !== -1;
-    }) : songs;
+  /* La letra se lee de la ficha al abrir el buscador, no al cargar: así lleva
+     las correcciones hechas en línea. Un verso por renglón, unidos con « / ». */
+  function letraDe(card) {
+    var c = card.querySelector('.song-body'); if (!c) return '';
+    c = c.cloneNode(true);
+    c.querySelectorAll('button, .chords-refs, .chords-block, .chords-toggle, .song-ornament, .lp-section, [data-action]').forEach(function(e) { e.remove(); });
+    c.querySelectorAll('br').forEach(function(e) { e.replaceWith('\n'); });
+    c.querySelectorAll('p, div').forEach(function(e) { e.append('\n'); });
+    return c.textContent.split('\n').map(function(l) { return l.trim(); }).filter(Boolean).join(' / ');
+  }
+  function preparaLetras() {
+    songs.forEach(function(s) {
+      if (!s.t) s.t = llano(s.title);
+      var l = letraDe(s.card);
+      if (l !== s.crudo) { s.crudo = l; s.l = llano(l); }
+    });
+  }
 
-    var html = '';
-    filtered.forEach(function(s) {
-      html += '<div style="display:flex;align-items:center;gap:0.8rem;padding:0.6rem 1.2rem;' +
-        'cursor:pointer;border-bottom:1px solid rgba(120,160,70,0.08);transition:background 0.15s;"' +
-        ' onmouseover="this.style.background=\'rgba(200,148,60,0.1)\'"' +
-        ' onmouseout="this.style.background=\'none\'"' +
-        ' onclick="window.PDSearch.goTo(\'' + s.anchorId + '\',\'' + s.cpd + '\')">' +
-        '<span style="font-family:\'Cinzel\',serif;font-size:0.45rem;letter-spacing:0.12em;' +
-        'text-transform:uppercase;color:rgba(168,200,120,0.5);width:5rem;flex-shrink:0;">' + s.moment + '<\/span>' +
-        '<span style="font-family:\'EB Garamond\',serif;font-size:1rem;color:#E8D8B8;">' + s.title + '<\/span>' +
-        '<\/div>';
+  function escapa(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  /* El verso encontrado, con lo buscado resaltado y algo de lo que lo rodea. */
+  function verso(l, p, largo) {
+    var a = l.en[p], b = l.en[p + largo - 1] + 1, s = l.s;
+    var ini = s.lastIndexOf(' / ', a), fin = s.indexOf(' / ', b);
+    ini = ini < 0 ? 0 : ini + 3; if (fin < 0) fin = s.length;
+    if (a - ini > 40) ini = s.indexOf(' ', a - 40) + 1;
+    var corto = fin - b > 60; if (corto) fin = s.indexOf(' ', b + 50);
+    return escapa(s.slice(ini, a)) + '<mark>' + escapa(s.slice(a, b)) + '<\/mark>' + escapa(s.slice(b, fin)) + (corto ? '…' : '');
+  }
+
+  /* ── Render results ──
+     Primero los que lo llevan en el título; después, los que lo dicen en la
+     letra (desde tres letras, y al comienzo de una palabra). */
+  function render(query) {
+    var q = llano(query).t.trim(), porTitulo = [], porLetra = [];
+    songs.forEach(function(s) {
+      if (!q || s.t.t.indexOf(q) !== -1) { porTitulo.push(s); return; }
+      if (q.length < 3 || !s.l) return;
+      var p = (' ' + s.l.t).indexOf(' ' + q);
+      if (p !== -1) porLetra.push({ s: s, v: verso(s.l, p, q.length) });
     });
 
-    if (q && !filtered.length) {
-      html = '<div style="text-align:center;padding:2rem;color:rgba(168,200,120,0.4);' +
-        'font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:1rem;">' +
-        'Sin resultados para \u00ab' + query + '\u00bb<\/div>';
+    function fila(s, v) {
+      return '<button type="button" class="pd-res" data-n="' + songs.indexOf(s) + '">' +
+        '<span class="pd-res-momento">' + escapa(s.moment) + '<\/span>' +
+        '<span class="pd-res-txt"><span class="pd-res-titulo">' + escapa(s.title) + '<\/span>' +
+        (v ? '<span class="pd-res-verso">' + v + '<\/span>' : '') + '<\/span><\/button>';
     }
+    var html = porTitulo.map(function(s) { return fila(s); }).join('');
+    if (porLetra.length) {
+      html += '<div class="pd-res-grupo">En la letra<\/div>' + porLetra.map(function(x) { return fila(x.s, x.v); }).join('');
+    }
+    if (!html) html = '<div class="pd-res-nada">Sin resultados para «' + escapa(query) + '»<\/div>';
     results.innerHTML = html;
+    results.scrollTop = 0;
   }
+  results.addEventListener('click', function(e) {
+    var b = e.target.closest('.pd-res'); if (!b) return;
+    var s = songs[+b.dataset.n]; goTo(s.anchorId, s.cpd);
+  });
 
   /* ── Open / Close ── */
   function open() {
     isOpen = true;
     overlay.style.display = 'flex';
     input.value = '';
+    preparaLetras();
     render('');
     setTimeout(function() { input.focus(); }, 50);
   }

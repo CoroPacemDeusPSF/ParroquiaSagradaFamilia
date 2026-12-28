@@ -59,7 +59,7 @@
 @import url('components/nav.css?v=3.6.2');
 @import url('components/back-bar.css?v=3.5.3');
 @import url('components/share.css?v=3.6.2');
-@import url('components/search.css?v=3.6.3');
+@import url('components/search.css?v=3.6.26r2');
 @import url('components/pdf-import.css?v=3.6.6r6');
 @import url('components/auth-modal.css?v=3.6.12');
 
@@ -110,7 +110,7 @@
 /* ─── Tema de Navidad (v3.6.12) ───────────────────────────────────────────
    Todo bajo html[data-tiempo="navidad"]: fuera de temporada no cambia nada.
    Después de la página, para ganarle a igual especificidad. */
-@import url('components/navidad.css?v=3.6.18');
+@import url('components/navidad.css?v=3.6.26r2');
 
 /* ─── Movimiento de interacción (v3.6.9r5) ────────────────────────────────
    Al final a propósito: algunas reglas repiten la transición de un botón y

@@ -6,7 +6,7 @@
  *   @brief      Search overlay (búsqueda de cantos en el cancionero)
  *   @author     Renzo Núñez Berdejo
  *   @project    Cancionero Dominical
- *   @version    v3.6.3
+ *   @version    v3.6.26r2
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -15,7 +15,7 @@
    search.css — Search Overlay
    ============================================================================
    Componente fullscreen activado por el botón de lupa del back-bar.
-   Permite buscar cantos por título y navegar a ellos directamente.
+   Permite buscar cantos por título o por un verso y navegar a ellos directamente.
 
    Estructura DOM (dominical.html):
      #pd-search-overlay              ← overlay full-screen verde oscuro
@@ -104,3 +104,25 @@
   overflow-y:  auto;
   padding:     0.5rem 0;
 }
+
+/* ── Resultados de la búsqueda (v3.6.26r2) ── */
+.pd-res {
+  display: flex; align-items: baseline; gap: 0.8rem; width: 100%;
+  padding: 0.65rem 1.2rem; border: 0; border-bottom: 1px solid rgba(120, 160, 70, 0.1);
+  background: none; color: #E8D8B8; text-align: left; cursor: pointer;
+  transition: background 0.15s;
+}
+.pd-res:hover, .pd-res:focus-visible { background: rgba(200, 148, 60, 0.12); outline: none; }
+.pd-res-momento {
+  flex: 0 0 5.4rem; font-family: 'Cinzel', serif; font-size: 0.55rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: rgba(190, 215, 150, 0.8);
+}
+.pd-res-txt { flex: 1; min-width: 0; }
+.pd-res-titulo { display: block; font-family: 'EB Garamond', serif; font-size: 1.05rem; }
+.pd-res-verso { display: block; margin-top: 0.1rem; font-family: 'EB Garamond', serif; font-size: 0.92rem; font-style: italic; color: rgba(232, 216, 184, 0.78); }
+.pd-res-verso mark { background: none; color: #F0BE62; font-weight: 600; }
+.pd-res-grupo {
+  padding: 1rem 1.2rem 0.4rem; font-family: 'Cinzel', serif; font-size: 0.62rem; font-weight: 600;
+  letter-spacing: 0.16em; text-transform: uppercase; color: #D9A44A;
+}
+.pd-res-nada { padding: 2rem 1.2rem; text-align: center; font-family: 'EB Garamond', serif; font-size: 1.05rem; font-style: italic; color: rgba(200, 220, 170, 0.8); }

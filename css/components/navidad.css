@@ -5,7 +5,7 @@
  *   @file       css/components/navidad.css
  *   @brief      Tema de Navidad del cancionero: «Noche de Belén»
  *   @project    Cancionero Dominical
- *   @version    v3.6.18
+ *   @version    v3.6.26r2
  *
  * ────────────────────────────────────────────────────────────────────────────
  */
@@ -679,9 +679,8 @@ html[data-tiempo="navidad"] .pd-search-bar svg { stroke: var(--nv-luz); }
 html[data-tiempo="navidad"] #pd-search-input { color: var(--nv-marfil); }
 html[data-tiempo="navidad"] #pd-search-input::placeholder { color: var(--nv-plata-2); }
 html[data-tiempo="navidad"] .pd-search-close { color: var(--nv-plata); }
-/* Los resultados llevan el color en el atributo style (módulo 24). */
-html[data-tiempo="navidad"] #pd-search-results span[style*="168,200,120"],
-html[data-tiempo="navidad"] #pd-search-results div[style*="168,200,120"] { color: var(--nv-plata-2) !important; }
+html[data-tiempo="navidad"] .pd-res { border-bottom-color: rgba(168, 188, 230, .14); color: var(--nv-marfil); }
+html[data-tiempo="navidad"] :is(.pd-res-momento, .pd-res-nada) { color: var(--nv-plata-2); }
 
 /* Botones de la barra: el mismo oro, un punto más claro */
 html[data-tiempo="navidad"] :is(.pd-share-btn, .font-size-btn) { color: #E0B25E; border-color: rgba(212, 160, 74, .5); background-color: rgba(212, 160, 74, .07); }
